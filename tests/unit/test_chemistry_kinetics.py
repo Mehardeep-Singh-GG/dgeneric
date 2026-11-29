@@ -184,13 +184,58 @@ def test_wegscheider_lewis_rejection_and_acceptance() -> None:
     assert valid_net.wegscheider_residual < 1e-14
     assert valid_net.cycle_nullspace().shape == (1, 3)
 
-    # Synthesized thermo reproduces k_forward / k_reverse exactly at T_ref
+    # Synthesized thermo reproduces k_forward / k_reverse exactly at T_ref and arbitrary T
     keq_syn = valid_net.thermo.equilibrium_constant(valid_net.net_stoich, valid_net.thermo.T_ref)
     np.testing.assert_allclose(np.asarray(keq_syn), np.array([2.0, 2.0, 0.25]), rtol=1e-14)
     c = jnp.array([0.9, 1.3, 0.4])
     u = valid_net.thermo.internal_energy(c, valid_net.thermo.T_ref)
     z = valid_net.state_space("u").flatten({"c": c, "u": u})
     audit_system(valid_net.compile_generic("u"), [z]).raise_if_failed()
+
+    # Non-equimolar constant-rate network without explicit thermo must preserve K_eq at all T
+    non_eq_net = ReactionNetwork.from_equations(
+        ["2 A <-> B"], k_forward=[2.0], k_reverse=[1.0]
+    )
+    c_ne = jnp.array([1.5, 0.8], dtype=jnp.float64)
+    for T_test in (250.0, 298.15, 450.0, 800.0):
+        expected_rate = 2.0 * (1.5**2) - 1.0 * 0.8
+        assert float(non_eq_net.net_rates(c_ne, T_test)[0]) == pytest.approx(
+            expected_rate, rel=1e-14
+        )
+        z_ne = non_eq_net.state_space("u").flatten(
+            {"c": c_ne, "u": non_eq_net.thermo.internal_energy(c_ne, T_test)}
+        )
+        assert float(non_eq_net.compile_generic("u").rhs(z_ne)[0]) == pytest.approx(
+            -2.0 * expected_rate, rel=1e-14
+        )
+
+    # Modified Arrhenius (beta_f != beta_r) without explicit thermo must match van 't Hoff at all T
+    mod_arrh = ReactionNetwork.from_equations(
+        ["A <-> B"],
+        arrhenius_forward=([10.0], [1.0], [5000.0]),
+        arrhenius_reverse=([2.0], [0.0], [1000.0]),
+    )
+    R_si = mod_arrh.thermo.R
+    for T_test in (250.0, 298.15, 450.0, 750.0):
+        kf_exact = 10.0 * T_test * math.exp(-5000.0 / (R_si * T_test))
+        kr_exact = 2.0 * math.exp(-1000.0 / (R_si * T_test))
+        exact_rate = kf_exact * 1.5 - kr_exact * 0.8
+        assert float(mod_arrh.net_rates(c_ne, T_test)[0]) == pytest.approx(exact_rate, rel=1e-13)
+        z_ma = mod_arrh.state_space("u").flatten(
+            {"c": c_ne, "u": mod_arrh.thermo.internal_energy(c_ne, T_test)}
+        )
+        assert float(mod_arrh.compile_generic("u").rhs(z_ma)[0]) == pytest.approx(
+            -exact_rate, rel=1e-13
+        )
+
+    # Pure source-sink "0 <-> A" with constant rates has no positive cv -> rejected unless open
+    with pytest.raises(ValueError, match="constant-cv"):
+        ReactionNetwork.from_equations(["0 <-> A"], k_forward=[2.0], k_reverse=[1.0])
+    open_src = ReactionNetwork.from_equations(
+        ["0 <-> A"], k_forward=[2.0], k_reverse=[1.0], allow_open_chemostat=True
+    )
+    assert open_src.detailed_balanced is False
+    assert float(open_src.net_rates(jnp.array([0.8]), 400.0)[0]) == pytest.approx(1.2, rel=1e-14)
 
 
 def test_open_chemostat_adr004_port_decomposition() -> None:
@@ -395,11 +440,30 @@ def test_butler_volmer_sinh_kinetics_ports_and_entropy_positivity() -> None:
         expected = float(bv_a.current(c, T, V)) * thermo.R / (2.0 * FARADAY_SI)
         assert dpsi == pytest.approx(expected, rel=1e-14)
 
-    # PortGenericSystem voltage-controlled port audit (both nonzero and zero v_offset)
+    # PortGenericSystem voltage-controlled port audit (both nonzero v_offset cathodic & zero v_offset)
     u = thermo.internal_energy(c, T)
     port_sys = bv.to_port_system()
     z_p = port_sys.state_space.flatten({"c": c, "u": u})
     audit_system(port_sys, [z_p], u_ext={"V": jnp.float64(v_eq + 0.1), "Q_ext": jnp.float64(-1.5)}).raise_if_failed()
+
+    # Exact Second Law consistency with large v_offset=1.5 under cathodic overpotential eta=-0.05
+    bv_off = ButlerVolmerElectrode(
+        thermo,
+        stoich=[-1.0, 1.0],
+        exchange_current_density=2.5,
+        area=0.1,
+        n_electrons=2.0,
+        v_offset=1.5,
+    )
+    v_eq_off = float(bv_off.equilibrium_potential(c, T))
+    v_cath = v_eq_off - 0.05
+    port_off = bv_off.to_port_system()
+    audit_system(port_off, [z_p], u_ext=jnp.float64(v_cath)).raise_if_failed()
+    sigma_off = float(bv_off.entropy_production(c, T, v_cath))
+    assert sigma_off > 0.0
+    assert float(port_off.port_entropy_flux(z_p, jnp.float64(v_cath))) == pytest.approx(
+        sigma_off, rel=1e-14
+    )
 
     bv_zero = ButlerVolmerElectrode(
         thermo, stoich=[-1.0, 1.0], exchange_current_density=2.5, area=0.1, n_electrons=2.0

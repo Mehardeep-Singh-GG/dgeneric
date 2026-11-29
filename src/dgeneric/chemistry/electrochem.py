@@ -137,7 +137,8 @@ class _VoltagePortOperatorFn(eqx.Module):
         dc = -self.electrode.stoich * (
             current / (self.electrode.n_electrons * self.electrode.faraday)
         )
-        du = v_app * current + q_ext
+        v_eff = v_app - self.electrode.v_offset
+        du = v_eff * current + q_ext
         out = jnp.zeros_like(z)
         out = out.at[self.c_slice].set(dc)
         return out.at[self.u_slice].set(jnp.asarray([du], dtype=jnp.float64))
@@ -152,7 +153,8 @@ class _VoltagePortPowerFn(eqx.Module):
         v_app, q_ext = _extract_electrode_port_controls(u_ext)
         c, u = z[self.c_slice], z[self.u_slice][0]
         T = self.electrode.thermo.temperature(c, u)
-        return v_app * self.electrode.current(c, T, v_app) + q_ext
+        v_eff = v_app - self.electrode.v_offset
+        return v_eff * self.electrode.current(c, T, v_app) + q_ext
 
 
 class _VoltagePortEntropyFluxFn(eqx.Module):
@@ -169,7 +171,8 @@ class _VoltagePortEntropyFluxFn(eqx.Module):
         dc = -self.electrode.stoich * (
             current / (self.electrode.n_electrons * self.electrode.faraday)
         )
-        du = v_app * current + q_ext
+        v_eff = v_app - self.electrode.v_offset
+        du = v_eff * current + q_ext
         return (du - jnp.dot(mu, dc)) / T
 
 

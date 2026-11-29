@@ -24,6 +24,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 from jaxtyping import Array, ArrayLike
+from scipy.optimize import linprog
 
 from dgeneric.chemistry.logmean import log_mean
 from dgeneric.chemistry.thermodynamics import (
@@ -144,6 +145,59 @@ def _cycle_basis_and_moieties(net_stoich_np: np.ndarray) -> tuple[np.ndarray, np
     rank_r = int(np.sum(s_r > tol_r))
     moieties = vt_r[rank_r:, :]
     return np.asarray(cycles, dtype=np.float64), np.asarray(moieties, dtype=np.float64)
+
+
+def _solve_positive_cv(
+    net_np: np.ndarray,
+    target_cv: np.ndarray,
+    R_val: float,
+    tol: float,
+) -> np.ndarray | None:
+    """Find strictly positive species heat capacities cv > 0 solving N cv = target_cv."""
+    _, n_sp = net_np.shape
+    scale = max(1.0, float(np.max(np.abs(target_cv))) if target_cv.size > 0 else 1.0)
+    uniform = np.full((n_sp,), 1.5 * R_val, dtype=np.float64)
+    if float(np.max(np.abs(net_np @ uniform - target_cv))) <= tol * scale:
+        return uniform
+
+    cv_part, _, _, _ = np.linalg.lstsq(net_np, target_cv, rcond=None)
+    if float(np.max(np.abs(net_np @ cv_part - target_cv))) > tol * scale:
+        return None
+
+    _, moieties = _cycle_basis_and_moieties(net_np)
+    k_mat = moieties.T  # (n_sp, n_null)
+    if k_mat.shape[1] == 0:
+        if bool(np.all(cv_part > 1e-12 * R_val)):
+            return np.asarray(cv_part, dtype=np.float64)
+        return None
+
+    n_null = k_mat.shape[1]
+    c_sum = k_mat.T @ np.ones((n_sp,), dtype=np.float64)
+    res1 = linprog(
+        c_sum,
+        A_ub=-k_mat,
+        b_ub=cv_part - 1.5 * R_val,
+        bounds=[(None, None)] * n_null,
+        method="highs",
+    )
+    if res1.success and res1.x is not None:
+        cv_sol = np.asarray(cv_part + k_mat @ res1.x, dtype=np.float64)
+        if (
+            bool(np.all(cv_sol > 1e-12 * R_val))
+            and float(np.max(np.abs(net_np @ cv_sol - target_cv))) <= tol * scale
+        ):
+            return cv_sol
+
+    c_obj = np.concatenate([1e-6 * c_sum, np.array([-1.0], dtype=np.float64)])
+    a_ub = np.hstack([-k_mat, np.ones((n_sp, 1), dtype=np.float64)])
+    bounds = [(None, None)] * n_null + [(0.0, 1.5 * R_val)]
+    res2 = linprog(c_obj, A_ub=a_ub, b_ub=cv_part, bounds=bounds, method="highs")
+    if not res2.success or res2.x is None or float(res2.x[-1]) <= 1e-12 * R_val:
+        return None
+    cv_sol2 = np.asarray(cv_part + k_mat @ res2.x[:n_null], dtype=np.float64)
+    if float(np.max(np.abs(net_np @ cv_sol2 - target_cv))) > tol * scale:
+        return None
+    return cv_sol2
 
 
 def _broadcast_rxn_vec(arr: Array, n_rxn: int, name: str) -> Array:
@@ -968,30 +1022,44 @@ class ReactionNetwork(eqx.Module):
             )
 
         resolved_thermo: MixtureThermo
+        use_thermo_rev = detailed_balanced
         if thermo is not None:
             resolved_thermo = thermo
         else:
-            T_j0 = jnp.asarray(T_eval, dtype=jnp.float64)
-            kf_0 = np.asarray(_eval_arrhenius(a_f, beta_f, ea_f, T_j0, R_val))
-            kr_safe = np.maximum(
-                np.asarray(_eval_arrhenius(a_r, beta_r, ea_r, T_j0, R_val)), 1e-300
-            )
-            log_k_0 = np.log(kf_0) - np.log(kr_safe)
-            tilde_mu, _, _, _ = np.linalg.lstsq(net_np, log_k_0, rcond=None)
-            if is_arrhenius_rev:
-                ea_diff = np.asarray(ea_f - ea_r)
-                u0_vec, _, _, _ = np.linalg.lstsq(net_np, ea_diff, rcond=None)
-                s0_target = R_val * (
-                    np.log(np.asarray(a_f) / np.maximum(np.asarray(a_r), 1e-300))
-                )
-                s0_vec, _, _, _ = np.linalg.lstsq(net_np, s0_target, rcond=None)
-            else:
+            delta_beta = np.asarray(beta_f - beta_r, dtype=np.float64)
+            target_cv = R_val * delta_beta
+            cv_sol = _solve_positive_cv(net_np, target_cv, R_val, tol=max(tol, 1e-11))
+            if cv_sol is None:
+                if not allow_open_chemostat:
+                    raise ValueError(
+                        "No strictly positive constant-cv IdealMixtureThermo realization "
+                        "matches N @ cv == R * (beta_f - beta_r); supply an explicit 'thermo' "
+                        "or pass allow_open_chemostat=True."
+                    )
+                cv_sol = np.full((n_sp,), 1.5 * R_val, dtype=np.float64)
+                use_thermo_rev = False
+                detailed_balanced = False
                 u0_vec = np.zeros((n_sp,), dtype=np.float64)
+                T_j0 = jnp.asarray(T_eval, dtype=jnp.float64)
+                kf_0 = np.asarray(_eval_arrhenius(a_f, beta_f, ea_f, T_j0, R_val))
+                kr_safe = np.maximum(
+                    np.asarray(_eval_arrhenius(a_r, beta_r, ea_r, T_j0, R_val)), 1e-300
+                )
+                tilde_mu, _, _, _ = np.linalg.lstsq(net_np, np.log(kf_0) - np.log(kr_safe), rcond=None)
                 s0_vec = R_val * tilde_mu
+            else:
+                u0_target = np.asarray(ea_f - ea_r, dtype=np.float64) + T_eval * target_cv
+                u0_vec, _, _, _ = np.linalg.lstsq(net_np, u0_target, rcond=None)
+                log_a_ratio = np.log(np.asarray(a_f)) - np.log(
+                    np.maximum(np.asarray(a_r), 1e-300)
+                )
+                s0_target = R_val * log_a_ratio + target_cv * (1.0 + math.log(T_eval))
+                s0_vec, _, _, _ = np.linalg.lstsq(net_np, s0_target, rcond=None)
+
             resolved_thermo = IdealMixtureThermo(
                 u0=u0_vec,
                 s0=s0_vec,
-                cv=np.full((n_sp,), 1.5 * R_val, dtype=np.float64),
+                cv=cv_sol,
                 R=R_val,
                 T_ref=T_eval,
             )
@@ -1009,7 +1077,7 @@ class ReactionNetwork(eqx.Module):
             a_r=a_r,
             beta_r=beta_r,
             ea_r=ea_r,
-            use_thermo_reverse=detailed_balanced,
+            use_thermo_reverse=use_thermo_rev,
             allow_open_chemostat=allow_open_chemostat,
             detailed_balanced=detailed_balanced,
             wegscheider_residual=wl_residual,
