@@ -91,11 +91,21 @@ def test_ift_adjoint_propagates_exact_gradients_through_ledger_sigma_int_and_por
 
 
 def test_exprel_first_and_second_derivatives_smooth_across_switch_boundary() -> None:
-    """Adversarial breaker: _exprel 1st & 2nd derivatives across x = 1e-4 must not suffer
-    catastrophic cancellation from (x e^x - (e^x - 1))/x^2.
+    """Adversarial breaker: _exprel 1st & 2nd derivatives across small-x & switch
+    boundaries must not suffer catastrophic cancellation from (x e^x - (e^x - 1))/x^2.
     """
     _exprel = pos_mod._exprel
-    for xval in (0.0, 1e-4 - 1e-11, 1e-4 + 1e-11, -1e-4 - 1e-11, 0.05):
+    for xval in (
+        0.0,
+        1e-4 - 1e-11,
+        1e-4 + 1e-11,
+        -1e-4 - 1e-11,
+        0.05,
+        0.25 - 1e-10,
+        0.25 + 1e-10,
+        -0.25 - 1e-10,
+        -0.25 + 1e-10,
+    ):
         x = jnp.float64(xval)
         d1 = float(jax.grad(_exprel)(x))
         d2 = float(jax.grad(jax.grad(_exprel))(x))
