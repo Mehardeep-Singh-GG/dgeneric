@@ -52,6 +52,8 @@ def _mp_log_mean_and_derivs(a: float, b: float) -> tuple[float, float, float, fl
         (1.0, math.exp(2.0 * (1e-3 - 1e-10))),
         (1.0, math.exp(2.0 * (1e-3 + 1e-10))),
         (1.0, math.exp(2.0 * 0.05)),
+        (1.0, math.exp(2.0 * (0.12 - 1e-10))),
+        (1.0, math.exp(2.0 * (0.12 + 1e-10))),
         (1.0, 2.718281828459045),
         (0.01, 100.0),
         (1e-12, 1e12),
