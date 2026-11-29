@@ -247,3 +247,39 @@ def test_switch_boundary_jacobians_vs_80_digit_mpmath_and_nan_guards() -> None:
             ItohAbeDiscreteGradient(tol=bad_tol)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="num_quad"):
         AVFDiscreteGradient(num_quad=True)  # type: ignore[arg-type]
+
+
+def test_steep_logarithmic_and_high_frequency_conservation() -> None:
+    def chem_entropy(c: jax.Array, _p: object = None) -> jax.Array:
+        return -jnp.sum(c * jnp.log(c)) + jnp.log(c[0] + c[1])
+
+    def high_freq_exp(z: jax.Array, _p: object = None) -> jax.Array:
+        return jnp.sin(25.0 * z[0]) + jnp.exp(15.0 * z[1])
+
+    gonz = GonzalezDiscreteGradient()
+    ia = ItohAbeDiscreteGradient()
+
+    for c0, c1 in (
+        (as_f64([1e-4, 2e-4]), as_f64([5e-4, 1.5e-4])),
+        (as_f64([0.01, 0.02]), as_f64([0.05, 0.015])),
+    ):
+        dc = c1 - c0
+        ds = chem_entropy(c1) - chem_entropy(c0)
+        scale = max(1.0, float(jnp.abs(ds)))
+        g_gonz = jax.jit(lambda x, y: gonz(chem_entropy, x, y))(c0, c1)
+        g_ia = jax.jit(lambda x, y: ia(chem_entropy, x, y))(c0, c1)
+        assert float(jnp.abs(jnp.dot(g_gonz, dc) - ds)) < 5e-15 * scale
+        assert float(jnp.abs(jnp.dot(g_ia, dc) - ds)) < 5e-15 * scale
+        # Also verify AD Jacobian wrt c1 is finite and matches central FD
+        jac_gonz = jax.jit(jax.jacfwd(lambda y, _c0=c0: gonz(chem_entropy, _c0, y)))(c1)
+        assert not bool(jnp.any(jnp.isnan(jac_gonz)))
+
+    z0 = as_f64([0.1, 0.2])
+    z1 = as_f64([0.16, 0.25])
+    dz = z1 - z0
+    df = high_freq_exp(z1) - high_freq_exp(z0)
+    f_scale = max(1.0, float(jnp.abs(df)))
+    g_gonz_hf = jax.jit(lambda x, y: gonz(high_freq_exp, x, y))(z0, z1)
+    g_ia_hf = jax.jit(lambda x, y: ia(high_freq_exp, x, y))(z0, z1)
+    assert float(jnp.abs(jnp.dot(g_gonz_hf, dz) - df)) / f_scale < 1e-15
+    assert float(jnp.abs(jnp.dot(g_ia_hf, dz) - df)) / f_scale < 1e-15

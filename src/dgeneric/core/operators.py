@@ -163,6 +163,15 @@ class ExplicitPoissonOperator(eqx.Module):
         return assert_float64(mat @ v, name="poisson_mv")
 
 
+class _ConstantStructureFn(eqx.Module):
+    """PyTree-transparent constant structure tensor wrapper for ``eqx.filter_grad``."""
+
+    constants: Array
+
+    def __call__(self, _z: Array, _params: PyTree) -> Array:
+        return self.constants
+
+
 class LiePoissonOperator(eqx.Module):
     """Lie--Poisson operator $L_{ij}(z) = \\sum_k c_{ij}^k z_k$ on the dual of a Lie algebra $\\mathfrak{g}^*$.
 
@@ -232,7 +241,7 @@ class LiePoissonOperator(eqx.Module):
         c_f64 = as_f64(constants)
         if c_f64.ndim != 3 or c_f64.shape[0] != c_f64.shape[1] or c_f64.shape[0] != c_f64.shape[2]:
             raise ValueError(f"constants must have cubic shape (N, N, N), got {c_f64.shape}.")
-        return cls(structure_fn=lambda _z, _p: c_f64, is_canonical_jacobi=is_canonical_jacobi)
+        return cls(structure_fn=_ConstantStructureFn(c_f64), is_canonical_jacobi=is_canonical_jacobi)
 
     @classmethod
     def so3(cls, sign: float = -1.0) -> LiePoissonOperator:

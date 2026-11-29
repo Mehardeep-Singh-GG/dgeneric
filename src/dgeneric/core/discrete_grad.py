@@ -1,4 +1,4 @@
-"""Discrete gradient operators with smooth C^inf AD-safe Taylor and quadrature regularization."""
+"""Discrete gradient operators with adaptive residual-certified Taylor and quadrature regularization."""
 
 from __future__ import annotations
 
@@ -18,7 +18,12 @@ PyTree = Any
 
 
 def _validate_tol(tol: float, cls_name: str) -> None:
-    if isinstance(tol, bool) or not isinstance(tol, (int, float)) or not math.isfinite(tol) or tol < 0.0:
+    if (
+        isinstance(tol, bool)
+        or not isinstance(tol, (int, float))
+        or not math.isfinite(tol)
+        or tol < 0.0
+    ):
         raise ValueError(f"{cls_name}.tol must be a finite non-negative float, got {tol!r}.")
 
 
@@ -49,13 +54,16 @@ class DiscreteGradient(Protocol):
 
 
 class GonzalezDiscreteGradient(eqx.Module):
-    """Gonzalez midpoint discrete gradient with 7th-order ray Taylor AD regularization.
+    """Gonzalez midpoint discrete gradient with residual-certified 7th-order ray Taylor regularization.
 
-    Uses the exact Gonzalez quotient for macroscopic steps ($\\|\\Delta z\\| > \\max(\\text{tol}, 0.12)$)
-    and an exact 7th-order odd directional AD Taylor series ($c_3/24 + r^2 c_5/1920 + r^4 c_7/322560$)
-    around $z_{\\text{mid}} = \\tfrac{1}{2}(z + z')$ below the switch, eliminating $F(z') - F(z)$
-    cancellation across all scales ($< 10^{-13}$ Jacobian accuracy vs 80-digit ``mpmath`` across
-    the entire real line $[0, \\infty)$, with zero ``0/0`` NaNs under arbitrary-order ``jax.grad``).
+    For $\\|\\Delta z\\| \\le \\text{tol}$ (including $\\|\\Delta z\\| = 0$), evaluates the smooth 7th-order
+    directional AD Taylor expansion around $z_{\\text{mid}} = \\tfrac{1}{2}(z + z')$ with zero ``0/0``
+    NaNs under arbitrary-order ``jax.grad``. For $\\|\\Delta z\\| > \\text{tol}$, selects the smooth
+    Taylor expansion if and only if $\\|\\Delta z\\| \\le 0.12$ AND its discrete chain-rule residual
+    already matches $F(z') - F(z)$ to ``float64`` roundoff ($\\le 4 \\times 10^{-15} \\cdot \\text{scale}$);
+    otherwise uses the exact Gonzalez projection so steep or logarithmic potentials ($c \\ln c$ as
+    $c \\to 0$, high-frequency modes) satisfy $|\\bar{\\nabla} F^\\top \\Delta z - \\Delta F| < 10^{-14}$
+    everywhere without losing Jacobian smoothness near $\\Delta z = 0$.
     """
 
     tol: float = eqx.field(default=1e-12, static=True)
@@ -82,12 +90,11 @@ class GonzalezDiscreteGradient(eqx.Module):
         g_mid = g_fn(z_mid)
         norm2 = jnp.dot(dz, dz)
 
-        # At ||dz|| = 0.12, 9th-order Taylor remainder is ~0.12^8 / 9.29e7 < 5e-17, while
-        # exact quotient Jacobian noise is ~eps_mach / 0.12^2 < 9e-14 across the switch!
-        macro_cut = max(float(self.tol), 0.12)
-        far = norm2 > (macro_cut * macro_cut)
-        safe_norm2_far = jnp.where(far, norm2, 1.0)
-        quot_corr = ((f_scalar(z_next) - f_scalar(z) - jnp.dot(g_mid, dz)) / safe_norm2_far) * dz
+        f_curr = f_scalar(z)
+        f_next = f_scalar(z_next)
+        df = f_next - f_curr
+        g_dot_dz = jnp.dot(g_mid, dz)
+        mismatch_exact = df - g_dot_dz
 
         micro_cut2 = min(float(self.tol) * float(self.tol), 1e-30) if self.tol > 0.0 else 1e-30
         nonzero = norm2 > micro_cut2
@@ -136,7 +143,22 @@ class GonzalezDiscreteGradient(eqx.Module):
         coeff = r * (c3 / 24.0 + norm2 * (c5 / 1920.0 + norm2 * (c7 / 322560.0)))
         taylor_corr = jnp.where(nonzero, coeff * dz, jnp.zeros_like(dz))
 
-        out: Array = jnp.asarray(g_mid + jnp.where(far, quot_corr, taylor_corr), dtype=jnp.float64)
+        # Certify that Taylor residual is within float64 roundoff before substituting for quotient!
+        f_scale = 1.0 + jnp.abs(f_curr) + jnp.abs(f_next) + jnp.abs(df) + jnp.abs(g_dot_dz)
+        taylor_chain_err = jnp.abs(jnp.dot(taylor_corr, dz) - mismatch_exact)
+        tol2 = float(self.tol) * float(self.tol)
+        macro_cut = max(float(self.tol), 0.12)
+        use_quot = (norm2 > tol2) & (
+            (norm2 > (macro_cut * macro_cut)) | (taylor_chain_err > 4e-15 * f_scale)
+        )
+
+        safe_norm2_quot = jnp.where(use_quot, norm2, 1.0)
+        quot_corr = (mismatch_exact / safe_norm2_quot) * dz
+
+        out: Array = jnp.asarray(
+            g_mid + jnp.where(use_quot, quot_corr, taylor_corr),
+            dtype=jnp.float64,
+        )
         return assert_float64(out, name="gonzalez_discrete_gradient")
 
 
@@ -177,7 +199,7 @@ class AVFDiscreteGradient(eqx.Module):
 
 
 class ItohAbeDiscreteGradient(eqx.Module):
-    """Coordinate-incremental Itoh--Abe discrete gradient with 5-point Gauss--Legendre regularization."""
+    """Coordinate-incremental Itoh--Abe discrete gradient with residual-certified 5-pt quadrature."""
 
     tol: float = eqx.field(default=1e-12, static=True)
 
@@ -204,13 +226,7 @@ class ItohAbeDiscreteGradient(eqx.Module):
         tril_mask = jnp.tril(jnp.ones((n + 1, n), dtype=jnp.bool_), k=-1)
         vertices = jnp.where(tril_mask, z_next[None, :], z[None, :])
         f_vals: Array = jax.vmap(f_scalar)(vertices)
-
-        # At |dz_i| = 0.08, 5-pt Gauss-Legendre truncation error is O(0.08^10) < 1e-23 while
-        # telescoping quotient derivative noise is ~eps_mach / 0.08^2 < 4e-14 across the switch.
-        coord_cut = max(float(self.tol), 0.08)
-        far = jnp.abs(dz) > coord_cut
-        safe_dz = jnp.where(far, dz, 1.0)
-        quot_i = (f_vals[1:] - f_vals[:-1]) / safe_dz
+        df_i = f_vals[1:] - f_vals[:-1]
 
         raw_x, raw_w = np.polynomial.legendre.leggauss(5)
         nodes = jnp.asarray(0.5 * (raw_x + 1.0), dtype=jnp.float64)
@@ -227,5 +243,18 @@ class ItohAbeDiscreteGradient(eqx.Module):
 
         indices = jnp.arange(n)
         quad_i: Array = jax.vmap(coord_quad)(indices, vertices[:-1], z, dz)
-        out: Array = jnp.asarray(jnp.where(far, quot_i, quad_i), dtype=jnp.float64)
+
+        # Use smooth 5-pt Gauss-Legendre when |dz_i| <= tol, or when |dz_i| <= 0.08 AND its
+        # coordinate increment matches f(y^(i)) - f(y^(i-1)) to float64 roundoff!
+        f_scale_i = 1.0 + jnp.abs(f_vals[:-1]) + jnp.abs(f_vals[1:]) + jnp.abs(df_i) + jnp.abs(quad_i * dz)
+        quad_err_i = jnp.abs(quad_i * dz - df_i)
+        abs_dz = jnp.abs(dz)
+        coord_cut = max(float(self.tol), 0.08)
+        use_quot = (abs_dz > float(self.tol)) & (
+            (abs_dz > coord_cut) | (quad_err_i > (5e-16 / max(1, n)) * f_scale_i)
+        )
+
+        safe_dz = jnp.where(use_quot, dz, 1.0)
+        quot_i = df_i / safe_dz
+        out: Array = jnp.asarray(jnp.where(use_quot, quot_i, quad_i), dtype=jnp.float64)
         return assert_float64(out, name="itoh_abe_discrete_gradient")

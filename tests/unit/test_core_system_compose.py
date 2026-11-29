@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import equinox as eqx
 import jax
 import jax.numpy as jnp
 
@@ -253,3 +254,141 @@ def test_compose_systems_reversible_and_thermal_exchange_laws() -> None:
     grad_e_rate = jax.jit(jax.grad(lambda x: jnp.sum(composed.rhs(x) ** 2)))(z)
     assert grad_e_rate.dtype == jnp.float64
     assert not bool(jnp.any(jnp.isnan(grad_e_rate)))
+
+
+class _LearnableSpringEnergy(eqx.Module):
+    stiffness: jax.Array
+
+    def __call__(self, z: jax.Array, _params: object) -> jax.Array:
+        return 0.5 * (z[1] ** 2) + 0.5 * self.stiffness * (z[0] ** 2) + jnp.exp(z[2])
+
+
+class _LearnableCasimir(eqx.Module):
+    weight: jax.Array
+
+    def __call__(self, z: jax.Array, _params: object) -> jax.Array:
+        return self.weight * z[0]
+
+
+class _LearnableCouplingL(eqx.Module):
+    alpha: jax.Array
+
+    def __call__(self, _za: jax.Array, _zb: jax.Array, _params: object) -> jax.Array:
+        return self.alpha * as_f64([[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 0.0]])
+
+
+class _LearnablePortOp(eqx.Module):
+    gain: jax.Array
+
+    def __call__(
+        self,
+        _z: jax.Array,
+        u_ext: jax.Array,
+        _p: object,
+        _ge: jax.Array,
+        _gs: jax.Array,
+    ) -> jax.Array:
+        return jnp.stack([as_f64(0.0), self.gain * u_ext[0], as_f64(0.0)])
+
+
+class _LearnablePortPower(eqx.Module):
+    gain: jax.Array
+
+    def __call__(self, z: jax.Array, u_ext: jax.Array, _p: object) -> jax.Array:
+        return z[1] * self.gain * u_ext[0]
+
+
+def test_compose_systems_eqx_filter_grad_transparency() -> None:
+    def _build_composed(
+        k0: jax.Array,
+        k1: jax.Array,
+        alpha: jax.Array,
+        kappa: jax.Array,
+        gain0: jax.Array,
+    ) -> PortGenericSystem:
+        sp = StateSpace.vector(dim=3)
+        p_mat = as_f64([[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 0.0]])
+        b_mat = as_f64([[0.0, 0.0], [0.5, 0.0], [0.0, 0.5]])
+
+        base0 = GenericSystem(
+            potentials=ThermodynamicPotentials(
+                energy_fn=_LearnableSpringEnergy(k0),
+                entropy_fn=lambda z, _p: z[2],
+                casimir_fns=(_LearnableCasimir(k0),),
+            ),
+            poisson=ExplicitPoissonOperator(lambda _z, _p: p_mat),
+            onsager=FourBracketOnsager(lambda _z, _p: b_mat, noise_dim=2),
+            state_space=sp,
+        )
+        port0 = PortGenericSystem(
+            base=base0,
+            port_operator_fn=_LearnablePortOp(gain0),
+            port_power_fn=_LearnablePortPower(gain0),
+        )
+        sys1 = GenericSystem(
+            potentials=ThermodynamicPotentials(
+                energy_fn=_LearnableSpringEnergy(k1),
+                entropy_fn=lambda z, _p: z[2],
+            ),
+            poisson=ExplicitPoissonOperator(lambda _z, _p: p_mat),
+            onsager=FourBracketOnsager(lambda _z, _p: b_mat, noise_dim=2),
+            state_space=sp,
+        )
+        c_skew = PortCoupling(0, 1, coupling_L_fn=_LearnableCouplingL(alpha))
+        c_heat = PortCoupling.thermal_exchange(
+            0,
+            1,
+            conductance=1.0,
+            dir_a=as_f64([0.0, 0.0, 1.0]),
+            dir_b=as_f64([0.0, 0.0, 1.0]),
+        )
+        c_heat = eqx.tree_at(lambda c: c.exchange_channel.conductance, c_heat, kappa)  # type: ignore[union-attr]
+        return compose_systems([port0, sys1], [c_skew, c_heat], preserve_casimirs=True)
+
+    k0 = as_f64(2.0)
+    k1 = as_f64(3.0)
+    alpha = as_f64(0.4)
+    kappa = as_f64(1.3)
+    gain0 = as_f64(1.7)
+    comp = _build_composed(k0, k1, alpha, kappa, gain0)
+
+    z = as_f64([0.8, -1.1, 0.6, -0.5, 0.9, -0.2])
+    u = {0: as_f64([1.5])}
+
+    def loss_on_module(model: PortGenericSystem) -> jax.Array:
+        rhs = model.rhs(z, u_ext=u)
+        pwr = model.port_power(z, u_ext=u)
+        cas = model.potentials.casimirs(z)[0]
+        return jnp.sum(rhs**2) + pwr**2 + 0.3 * (cas**2)
+
+    grad_model = eqx.filter_jit(eqx.filter_grad(loss_on_module))(comp)
+
+    # Extract module gradients and verify exact match against scalar parameter jax.grad!
+    g_alpha_mod = grad_model.base.poisson.couplings[0].coupling_L_fn.alpha  # type: ignore[union-attr]
+    g_kappa_mod = grad_model.base.onsager.couplings[1].exchange_channel.conductance  # type: ignore[union-attr]
+    g_k0_mod = (
+        grad_model.base.potentials.energy_fn.sub_potentials[0].energy_fn.stiffness  # type: ignore[attr-defined]
+        + grad_model.base.potentials.casimir_fns[0].casimir_fn.weight  # type: ignore[attr-defined]
+    )
+    g_k1_mod = grad_model.base.potentials.energy_fn.sub_potentials[1].energy_fn.stiffness  # type: ignore[attr-defined]
+    g_gain_mod = (
+        grad_model.port_operator_fn.ports[0].port_operator_fn.gain  # type: ignore[attr-defined]
+        + grad_model.port_power_fn.ports[0].port_power_fn.gain  # type: ignore[attr-defined]
+    )
+
+    g_k0_ref, g_k1_ref, g_alpha_ref, g_kappa_ref, g_gain_ref = jax.grad(
+        lambda a, b, c, d, e: loss_on_module(_build_composed(a, b, c, d, e)),
+        argnums=(0, 1, 2, 3, 4),
+    )(k0, k1, alpha, kappa, gain0)
+
+    assert float(jnp.abs(g_alpha_mod)) > 1e-2
+    assert float(jnp.abs(g_kappa_mod)) > 1e-2
+    assert float(jnp.abs(g_k0_mod)) > 1e-2
+    assert float(jnp.abs(g_k1_mod)) > 1e-2
+    assert float(jnp.abs(g_gain_mod)) > 1e-2
+
+    assert jnp.isclose(g_k0_mod, g_k0_ref, atol=1e-13)
+    assert jnp.isclose(g_alpha_mod, g_alpha_ref, atol=1e-13)
+    assert jnp.isclose(g_kappa_mod, g_kappa_ref, atol=1e-13)
+    assert jnp.isclose(g_k1_mod, g_k1_ref, atol=1e-13)
+    assert jnp.isclose(g_gain_mod, g_gain_ref, atol=1e-13)
