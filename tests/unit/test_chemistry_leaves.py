@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-from typing import Any
 
 import equinox as eqx
 import jax
@@ -37,15 +36,12 @@ def _mp_log_mean_derivs_b(a: float, b: float) -> tuple[float, float]:
     with mp.workdps(100):
         a_m = mp.mpf(repr(float(a)))
         b_m = mp.mpf(repr(float(b)))
-
-        def fn(bv: Any) -> Any:
-            if bv == a_m:
-                return a_m
-            return (a_m - bv) / (mp.log(a_m) - mp.log(bv))
-
-        d1 = float(mp.diff(fn, b_m, 1))
-        d2 = float(mp.diff(fn, b_m, 2))
-        return d1, d2
+        if a_m == b_m:
+            return 0.5, float(-mp.mpf(1) / (6 * a_m))
+        L = mp.log(b_m) - mp.log(a_m)
+        d1 = (b_m * L - (b_m - a_m)) / (b_m * L**2)
+        d2 = (2 * (b_m - a_m) - (a_m + b_m) * L) / (b_m**2 * L**3)
+        return float(d1), float(d2)
 
 
 # ---------------------------------------------------------------------------
@@ -128,14 +124,49 @@ def test_log_mean_derivatives_smooth_at_diagonal() -> None:
 
 
 def test_log_mean_derivatives_away_from_diagonal() -> None:
-    g_b_fn = jax.jit(jax.grad(log_mean, argnums=1))
+    g_ab_fn = jax.jit(jax.grad(log_mean, argnums=(0, 1)))
+    h_aa_fn = jax.jit(jax.grad(lambda a, b: jax.grad(log_mean, argnums=0)(a, b), argnums=0))
     h_bb_fn = jax.jit(jax.grad(lambda a, b: jax.grad(log_mean, argnums=1)(a, b), argnums=1))
-    for a, b in [(1.0, 1.0 + 1e-5), (1.0, 1.0 + 5e-4), (1.0, 2.5), (2.0, 20.0), (10.0, 0.3)]:
-        d1_ref, d2_ref = _mp_log_mean_derivs_b(a, b)
-        d1 = float(g_b_fn(jnp.float64(a), jnp.float64(b)))
-        d2 = float(h_bb_fn(jnp.float64(a), jnp.float64(b)))
-        assert abs(d1 - d1_ref) / abs(d1_ref) < 1e-13
-        assert abs(d2 - d2_ref) / abs(d2_ref) < 1e-11
+
+    test_pts = [
+        (1.0, 1.0 + 1e-5),
+        (1.0, math.exp(2.0 * (1e-3 - 1e-10))),
+        (1.0, math.exp(2.0 * (1e-3 + 1e-10))),
+        (1.0, math.exp(2.0 * (0.12 - 1e-9))),
+        (1.0, math.exp(2.0 * (0.12 + 1e-9))),
+        (1.0, 2.5),
+        (2.0, 20.0),
+        (10.0, 0.3),
+    ]
+    for a, b in test_pts:
+        d1_b_ref, d2_b_ref = _mp_log_mean_derivs_b(a, b)
+        d1_a_ref, d2_a_ref = _mp_log_mean_derivs_b(b, a)
+        d1_a, d1_b = g_ab_fn(jnp.float64(a), jnp.float64(b))
+        d2_a = float(h_aa_fn(jnp.float64(a), jnp.float64(b)))
+        d2_b = float(h_bb_fn(jnp.float64(a), jnp.float64(b)))
+        assert abs(float(d1_a) - d1_a_ref) / abs(d1_a_ref) < 1e-14
+        assert abs(float(d1_b) - d1_b_ref) / abs(d1_b_ref) < 1e-14
+        assert abs(d2_a - d2_a_ref) / abs(d2_a_ref) < 1e-12
+        assert abs(d2_b - d2_b_ref) / abs(d2_b_ref) < 1e-12
+
+
+def test_log_mean_extreme_dynamic_range_ad() -> None:
+    g_fn = jax.jit(jax.grad(log_mean, argnums=(0, 1)))
+    extreme_pairs = [
+        (1e-170, 1e140),
+        (1e140, 1e-170),
+        (1e-200, 1e-200),
+        (1e-300, 1e-260),
+        (1e290, 1e260),
+        (1e300, 1e300),
+    ]
+    for a, b in extreme_pairs:
+        ga, gb = g_fn(jnp.float64(a), jnp.float64(b))
+        assert jnp.isfinite(ga) and jnp.isfinite(gb), f"Non-finite grad for ({a}, {b}): {(ga, gb)}"
+        ga_ref, _ = _mp_log_mean_derivs_b(b, a)
+        gb_ref, _ = _mp_log_mean_derivs_b(a, b)
+        assert abs(float(ga) - ga_ref) / abs(ga_ref) < 1e-14
+        assert abs(float(gb) - gb_ref) / abs(gb_ref) < 1e-14
 
 
 def test_log_mean_boundary_and_precision_errors() -> None:
@@ -181,21 +212,37 @@ def _assert_maxwell_relations(thermo: MixtureThermo, c: jax.Array, T: float) -> 
     T_rec = thermo.temperature(c, u)
     assert float(T_rec) == pytest.approx(T, rel=1e-14, abs=0.0)
 
+    # Operand scale for cancellation-aware float64 comparison
+    dT = T_j - thermo.T_ref
+    log_Tr = jnp.log1p(dT / thermo.T_ref)
+    mu_term_scale = (
+        jnp.abs(thermo.u0)
+        + jnp.abs(thermo.cv * dT)
+        + T_j * (jnp.abs(thermo.s0) + jnp.abs(thermo.cv * log_Tr) + thermo.R * jnp.abs(jnp.log(c / thermo.c_ref)) + thermo.R)
+        + jnp.abs(thermo.excess_chemical_potential(c, T_j))
+    )
+    mu_atol = float(1e-14 * np.max(np.maximum(1.0, np.asarray(mu_term_scale))))
+
     # 1. Exact fundamental thermodynamic differential: dS/du|_c == 1/T, dS/dc_i|_u == -mu_i/T
     dS_dc, dS_du = jax.grad(thermo.entropy, argnums=(0, 1))(c, u)
     mu = thermo.chemical_potential(c, T_j)
     assert float(dS_du) == pytest.approx(1.0 / T, rel=1e-14, abs=0.0)
-    np.testing.assert_allclose(np.asarray(dS_dc), np.asarray(-mu / T), rtol=1e-14, atol=1e-14)
+    np.testing.assert_allclose(np.asarray(dS_dc), np.asarray(-mu / T), rtol=1e-14, atol=mu_atol / T)
 
     # 2. Helmholtz derivatives: df/dT|_c == -S_T(c, T), df/dc_i|_T == mu_i(c, T)
     df_dc, df_dT = jax.grad(thermo.helmholtz_energy, argnums=(0, 1))(c, T_j)
     S_T = thermo.entropy_from_T(c, T_j)
-    assert float(df_dT) == pytest.approx(-float(S_T), rel=1e-14, abs=1e-14)
-    np.testing.assert_allclose(np.asarray(df_dc), np.asarray(mu), rtol=1e-14, atol=1e-14)
+    s_term_scale = float(
+        thermo.cv_background * jnp.abs(log_Tr)
+        + jnp.sum(c * (jnp.abs(thermo.s0) + jnp.abs(thermo.cv * log_Tr) + thermo.R * jnp.abs(jnp.log(c / thermo.c_ref)) + thermo.R))
+    )
+    assert float(df_dT) == pytest.approx(-float(S_T), rel=1e-14, abs=1e-14 * max(1.0, s_term_scale))
+    np.testing.assert_allclose(np.asarray(df_dc), np.asarray(mu), rtol=1e-14, atol=mu_atol)
 
     # 3. Gibbs-Helmholtz: d(f / T)/dT|_c == -u(c, T) / T^2
     d_f_over_T = jax.grad(lambda temp: thermo.helmholtz_energy(c, temp) / temp)(T_j)
-    assert float(d_f_over_T) == pytest.approx(-float(u) / (T * T), rel=1e-14, abs=1e-14)
+    u_scale = float(jnp.sum(c * (jnp.abs(thermo.u0) + jnp.abs(thermo.cv * dT))) + jnp.abs(thermo.excess_internal_energy(c, T_j)))
+    assert float(d_f_over_T) == pytest.approx(-float(u) / (T * T), rel=1e-14, abs=1e-14 * max(1.0, u_scale / (T * T)))
 
     # 4. Maxwell mixed-partial symmetry of entropy Hessian
     def S_flat(z: jax.Array) -> jax.Array:
@@ -364,6 +411,28 @@ def test_thermo_jit_grad_batching_and_validation() -> None:
         thermo.entropy(jnp.array([1.0, 2.0], dtype=jnp.float32), 5.0)
     with pytest.raises(ValueError):
         IdealMixtureThermo(cv=[-1.0, 2.0])
+    with pytest.raises(ValueError):
+        IdealMixtureThermo(cv=[float("nan"), 2.0])
+    with pytest.raises(ValueError):
+        IdealMixtureThermo(u0=[float("inf"), 0.0], cv=[1.5, 2.5])
+    with pytest.raises(ValueError):
+        IdealMixtureThermo(s0=[0.0, float("nan")], cv=[1.5, 2.5])
+    with pytest.raises(ValueError):
+        IdealMixtureThermo.sackur_tetrode([4.0e-3], k_B=float("nan"))
+    with pytest.raises(ValueError):
+        IdealMixtureThermo.sackur_tetrode([4.0e-3], h=float("inf"))
+    with pytest.raises(ValueError):
+        IdealMixtureThermo.sackur_tetrode([float("nan")])
+    with pytest.raises(ValueError):
+        IdealMixtureThermo.sackur_tetrode([4.0e-3], u0_offset=[float("inf")])
+    with pytest.raises(ValueError):
+        RegularSolutionThermo(cv=[1.5, 2.5], omega=[[0.0, float("nan")], [0.0, 0.0]])
+    with pytest.raises(ValueError):
+        RegularSolutionThermo(cv=[1.5, 2.5], omega_s=[[0.0, float("inf")], [0.0, 0.0]])
+
+    # Exact cancellation regression case flagged by adversarial audit
+    canc_thermo = IdealMixtureThermo(u0=[0.0, 0.0], s0=[18.0, 10.0], cv=[5.0, 5.0])
+    _assert_maxwell_relations(canc_thermo, jnp.array([8.5, 1.0]), 289.0)
 
 
 @given(

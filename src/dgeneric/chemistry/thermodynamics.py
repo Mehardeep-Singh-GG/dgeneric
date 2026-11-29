@@ -34,8 +34,18 @@ def _validate_positive_concrete(arr: Array, name: str, *, allow_traced: bool = T
     if allow_traced and isinstance(arr, jax.core.Tracer):
         return
     arr_np = np.asarray(arr)
-    if bool(np.any(arr_np <= 0.0)):
-        raise ValueError(f"'{name}' must be strictly positive; got min={float(np.min(arr_np))}.")
+    if not bool(np.all(np.isfinite(arr_np))) or bool(np.any(arr_np <= 0.0)):
+        raise ValueError(
+            f"'{name}' must be finite and strictly positive; got min={float(np.min(arr_np))}."
+        )
+
+
+def _validate_finite_concrete(arr: Array, name: str, *, allow_traced: bool = True) -> None:
+    if allow_traced and isinstance(arr, jax.core.Tracer):
+        return
+    arr_np = np.asarray(arr)
+    if not bool(np.all(np.isfinite(arr_np))):
+        raise ValueError(f"'{name}' must contain only finite values.")
 
 
 def _resolve_species_vectors(
@@ -79,6 +89,8 @@ def _resolve_species_vectors(
         if vec.shape != (n_species,):
             raise ValueError(f"'{vec_name}' must have shape ({n_species},); got {vec.shape}.")
 
+    _validate_finite_concrete(u0_arr, "u0")
+    _validate_finite_concrete(s0_arr, "s0")
     _validate_positive_concrete(cv_arr, "cv")
     _validate_positive_concrete(c_ref_arr, "c_ref")
     return u0_arr, s0_arr, cv_arr, c_ref_arr
@@ -268,6 +280,8 @@ class MixtureThermo(eqx.Module):
             raise ValueError(f"T_ref must be finite and positive; got {self.T_ref}.")
         if self.cv_background < 0.0 or not math.isfinite(self.cv_background):
             raise ValueError(f"cv_background must be finite and >= 0; got {self.cv_background}.")
+        _validate_finite_concrete(self.u0, "u0", allow_traced=False)
+        _validate_finite_concrete(self.s0, "s0", allow_traced=False)
         _validate_positive_concrete(self.cv, "cv", allow_traced=False)
         _validate_positive_concrete(self.c_ref, "c_ref", allow_traced=False)
 
@@ -339,8 +353,22 @@ class IdealMixtureThermo(MixtureThermo):
 
         R_f = float(R)
         T_ref_f = float(T_ref)
-        if k_B <= 0.0 or h <= 0.0 or N_A <= 0.0:
-            raise ValueError("Physical constants k_B, h, N_A must be strictly positive.")
+        k_B_f = float(k_B)
+        h_f = float(h)
+        N_A_f = float(N_A)
+        if R_f <= 0.0 or not math.isfinite(R_f):
+            raise ValueError(f"R must be finite and positive; got {R_f}.")
+        if T_ref_f <= 0.0 or not math.isfinite(T_ref_f):
+            raise ValueError(f"T_ref must be finite and positive; got {T_ref_f}.")
+        if (
+            k_B_f <= 0.0
+            or not math.isfinite(k_B_f)
+            or h_f <= 0.0
+            or not math.isfinite(h_f)
+            or N_A_f <= 0.0
+            or not math.isfinite(N_A_f)
+        ):
+            raise ValueError("Physical constants k_B, h, N_A must be finite and strictly positive.")
 
         if c_ref is None:
             c_ref_arr = jnp.ones_like(M, dtype=jnp.float64)
@@ -355,9 +383,9 @@ class IdealMixtureThermo(MixtureThermo):
                 raise ValueError(f"c_ref shape {c_ref_arr.shape} != molar_masses shape {M.shape}.")
             _validate_positive_concrete(c_ref_arr, "c_ref")
 
-        particle_masses = M / N_A
-        quantum_conc = ((2.0 * math.pi * particle_masses * k_B * T_ref_f) / (h * h)) ** 1.5
-        s0_arr = R_f * (1.5 + jnp.log(quantum_conc / (c_ref_arr * N_A)))
+        particle_masses = M / N_A_f
+        quantum_conc = ((2.0 * math.pi * particle_masses * k_B_f * T_ref_f) / (h_f * h_f)) ** 1.5
+        s0_arr = R_f * (1.5 + jnp.log(quantum_conc / (c_ref_arr * N_A_f)))
         cv_arr = jnp.full_like(M, 1.5 * R_f, dtype=jnp.float64)
         u0_base = jnp.full_like(M, 1.5 * R_f * T_ref_f, dtype=jnp.float64)
         if u0_offset is not None:
@@ -366,6 +394,7 @@ class IdealMixtureThermo(MixtureThermo):
                 raise ValueError(
                     f"u0_offset shape {offset_arr.shape} != molar_masses shape {M.shape}."
                 )
+            _validate_finite_concrete(offset_arr, "u0_offset")
             u0_base = u0_base + offset_arr
 
         return cls(
@@ -465,6 +494,7 @@ class RegularSolutionThermo(MixtureThermo):
                 raise ValueError(
                     f"omega must have shape ({n_species}, {n_species}); got {omega_raw.shape}."
                 )
+            _validate_finite_concrete(omega_raw, "omega")
             omega_arr = 0.5 * (omega_raw + omega_raw.T)
 
         if omega_s is None:
@@ -475,6 +505,7 @@ class RegularSolutionThermo(MixtureThermo):
                 raise ValueError(
                     f"omega_s must have shape ({n_species}, {n_species}); got {omega_s_raw.shape}."
                 )
+            _validate_finite_concrete(omega_s_raw, "omega_s")
             omega_s_arr = 0.5 * (omega_s_raw + omega_s_raw.T)
 
         self.u0 = u0_arr
@@ -552,3 +583,8 @@ class RegularSolutionThermo(MixtureThermo):
         return self._quadratic_grad_form(c_arr, self.omega) - T_arr[
             ..., None
         ] * self._quadratic_grad_form(c_arr, self.omega_s)
+
+    def validate(self) -> None:
+        super().validate()
+        _validate_finite_concrete(self.omega, "omega", allow_traced=False)
+        _validate_finite_concrete(self.omega_s, "omega_s", allow_traced=False)
