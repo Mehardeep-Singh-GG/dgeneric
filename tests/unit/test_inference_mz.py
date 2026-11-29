@@ -10,6 +10,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import optax
+import pytest
 from jaxtyping import Array
 
 from dgeneric.chemistry import IdealMixtureThermo, ReactionNetwork
@@ -20,6 +21,7 @@ from dgeneric.core import (
     OnsagerChannel,
     StateSpace,
     ThermodynamicPotentials,
+    ZeroPoissonOperator,
 )
 from dgeneric.inference import (
     StructuredGenericModel,
@@ -27,6 +29,11 @@ from dgeneric.inference import (
     fisher_information_svd,
     fit_generic_model,
     trajectory_fisher_information_svd,
+)
+from dgeneric.inference.mori_zwanzig import (
+    LearnableEnergy,
+    LearnableMetricFactor,
+    LearnableSkewMatrix,
 )
 from dgeneric.integrators import DiscreteGradientIntegrator
 from dgeneric.precision import as_f64
@@ -647,3 +654,165 @@ def test_fisher_information_svd_detects_collinear_and_unidentifiable_directions(
     col_ift_flat = fim_ift.jacobian[:, gam_col_idx]
     rel_j_err = float(np.linalg.norm(col_ift_flat - col_fd_flat) / np.linalg.norm(col_fd_flat))
     assert rel_j_err < 1e-11
+
+
+# ---------------------------------------------------------------------------
+# 4. Regression Guards for Optimizers, FIM Scale-Invariance & Input Checks
+# ---------------------------------------------------------------------------
+
+
+def test_fit_generic_model_best_target_equals_reported_final_loss() -> None:
+    """Returned parameters must strictly evaluate to reported final_loss, even under SGD overshoot."""
+    sp = StateSpace.vector(1)
+    sys = GenericSystem(
+        potentials=ThermodynamicPotentials(
+            energy_fn=lambda _z, _p: jnp.asarray(0.0, dtype=jnp.float64),
+            entropy_fn=lambda z, _p: -0.5 * jnp.sum(z * z),
+        ),
+        poisson=ZeroPoissonOperator(),
+        onsager=ChannelSumOnsager(
+            channels=(
+                OnsagerChannel.from_functions(
+                    noise_dim=0,
+                    apply_c_fn=lambda _z, v, _p, _ge: v,
+                    apply_c_adj_fn=lambda _z, q, _p, _ge: q,
+                    apply_gamma_fn=lambda _z, q, pp: jnp.exp(pp["log_k"]) * q,
+                ),
+            )
+        ),
+        state_space=sp,
+    )
+
+    integ = DiscreteGradientIntegrator(max_substeps=1)
+    ts = jnp.linspace(0.0, 1.0, 6, dtype=jnp.float64)
+    z0 = as_f64([1.0])
+    obs = TrajectoryObservation(
+        ts=ts,
+        zs_obs=integ.integrate(sys, z0, ts, params={"log_k": as_f64(0.0)}).zs,
+        z0=z0,
+    )
+    # Huge SGD lr causes step 1 to overshoot wildly after step 0 evaluates near-exact minimum
+    res = fit_generic_model(
+        sys,
+        obs,
+        integrator=integ,
+        params={"log_k": as_f64(1e-3)},
+        num_steps=2,
+        optimizer=optax.sgd(1e3),
+    )
+    preds = integ.integrate(res.system, z0, ts, params=res.params).zs
+    actual_loss = float(jnp.mean((preds - obs.zs_obs) ** 2))
+    assert abs(res.final_loss - actual_loss) <= 1e-14 * max(1.0, actual_loss)
+
+    # Also verify an improved final iterate on the last step is retained cleanly
+    res_improve = fit_generic_model(
+        sys,
+        obs,
+        integrator=integ,
+        params={"log_k": as_f64(0.4)},
+        num_steps=3,
+        learning_rate=5e-2,
+    )
+    preds_imp = integ.integrate(res_improve.system, z0, ts, params=res_improve.params).zs
+    actual_imp = float(jnp.mean((preds_imp - obs.zs_obs) ** 2))
+    assert abs(res_improve.final_loss - actual_imp) <= 1e-14 * max(1.0, actual_imp)
+    assert res_improve.final_loss < res_improve.loss_history[-1]
+
+
+def test_fisher_information_isothermal_arrhenius_scale_invariant_and_finite_checks() -> None:
+    """SI isothermal Arrhenius (R*T0 ~ 2494) must be flagged unidentifiable for both log_A and Ea,
+    while non-finite params or predictions must raise ValueError immediately.
+    """
+    ts = jnp.linspace(0.1, 2.0, 8, dtype=jnp.float64)
+    r_gas = 8.314
+    t0 = 300.0
+
+    def _predict_iso(th: PyTree) -> Array:
+        k_rate = jnp.exp(th["log_A"] - th["Ea"] / (r_gas * t0))
+        return jnp.stack(
+            [jnp.exp(-k_rate * ts), jnp.cos(th["omega"] * ts)],
+            axis=-1,
+        )
+
+    fim = fisher_information_svd(
+        _predict_iso,
+        {"log_A": as_f64(2.0), "Ea": as_f64(6000.0), "omega": as_f64(1.3)},
+        sigma=0.01,
+    )
+    assert fim.flagged_unidentifiable is True
+    assert fim.effective_rank == 2
+    ident = {
+        name: bool(flag)
+        for name, flag in zip(fim.param_names, fim.identifiable_params, strict=True)
+    }
+    crb = fim.cramer_rao_dict()
+    assert ident["log_A"] is False
+    assert ident["Ea"] is False
+    assert ident["omega"] is True
+    assert math.isinf(crb["log_A"])
+    assert math.isinf(crb["Ea"])
+    assert math.isfinite(crb["omega"])
+
+    with pytest.raises(ValueError, match="NaN or Inf"):
+        fisher_information_svd(
+            lambda p: jnp.asarray([p["x"], 1.0], dtype=jnp.float64),
+            {"x": as_f64(float("nan"))},
+        )
+    with pytest.raises(ValueError, match="NaN or Inf"):
+        fisher_information_svd(
+            lambda p: jnp.asarray([0.0 * p["x"] + jnp.nan, p["x"]], dtype=jnp.float64),
+            {"x": as_f64(1.0)},
+        )
+
+
+def test_trajectory_observation_validation() -> None:
+    """TrajectoryObservation must reject non-finite inputs, non-monotonic ts, bad z0, and negative weights."""
+    ts_ok = as_f64([0.0, 0.5, 1.0])
+    zs_ok = as_f64([[1.0, 2.0], [1.1, 1.9], [1.2, 1.8]])
+
+    with pytest.raises(ValueError, match="NaN or Inf"):
+        TrajectoryObservation(ts=as_f64([0.0, float("nan"), 1.0]), zs_obs=zs_ok)
+    with pytest.raises(ValueError, match="strictly increasing"):
+        TrajectoryObservation(ts=as_f64([0.0, 0.5, 0.5]), zs_obs=zs_ok)
+    with pytest.raises(ValueError, match="strictly increasing"):
+        TrajectoryObservation(ts=as_f64([0.0, 1.0, 0.5]), zs_obs=zs_ok)
+    with pytest.raises(ValueError, match="NaN or Inf"):
+        TrajectoryObservation(ts=ts_ok, zs_obs=as_f64([[1.0, 2.0], [float("inf"), 1.9], [1.2, 1.8]]))
+    with pytest.raises(ValueError, match="1D"):
+        TrajectoryObservation(ts=ts_ok, zs_obs=zs_ok, z0=as_f64([[1.0, 2.0]]))
+    with pytest.raises(ValueError, match="NaN or Inf"):
+        TrajectoryObservation(ts=ts_ok, zs_obs=zs_ok, z0=as_f64([float("nan"), 2.0]))
+    with pytest.raises(ValueError, match="non-negative"):
+        TrajectoryObservation(ts=ts_ok, zs_obs=zs_ok, weights=as_f64([[1.0, 1.0], [-0.1, 1.0], [1.0, 1.0]]))
+
+
+def test_deep_mlp_zero_anchoring_at_z_ref() -> None:
+    """LearnableEnergy, LearnableSkewMatrix, and LearnableMetricFactor must cancel at z == z_ref for depth >= 2 with non-zero biases."""
+    z_ref = as_f64([0.5, -0.3, 1.1])
+    k1, k2, k3 = jax.random.split(jax.random.PRNGKey(7), 3)
+
+    e_mod = LearnableEnergy.create(3, key=k1, z_ref=z_ref, hidden_width=8, hidden_depth=3)
+    e_mod = eqx.tree_at(
+        lambda m: m.mlp_b,
+        e_mod,
+        tuple(jnp.ones_like(b) * (0.4 + 0.2 * idx) for idx, b in enumerate(e_mod.mlp_b)),
+    )
+    assert abs(float(e_mod._mlp_val(jnp.zeros_like(z_ref)))) <= 1e-15
+
+    l_mod = LearnableSkewMatrix.create(3, key=k2, z_ref=z_ref, hidden_width=8, hidden_depth=3)
+    l_mod = eqx.tree_at(
+        lambda m: m.mlp_b,
+        l_mod,
+        tuple(jnp.ones_like(b) * (0.3 - 0.1 * idx) for idx, b in enumerate(l_mod.mlp_b)),
+    )
+    l_at_ref = l_mod(z_ref)
+    l_base = 0.5 * (l_mod.base_raw - l_mod.base_raw.T)
+    assert float(jnp.max(jnp.abs(l_at_ref - l_base))) <= 1e-15
+
+    b_mod = LearnableMetricFactor.create(3, 2, key=k3, z_ref=z_ref, hidden_width=8, hidden_depth=3)
+    b_mod = eqx.tree_at(
+        lambda m: m.mlp_b,
+        b_mod,
+        tuple(jnp.ones_like(b) * (-0.5 + 0.3 * idx) for idx, b in enumerate(b_mod.mlp_b)),
+    )
+    assert float(jnp.max(jnp.abs(b_mod(z_ref) - b_mod.base_b))) <= 1e-15

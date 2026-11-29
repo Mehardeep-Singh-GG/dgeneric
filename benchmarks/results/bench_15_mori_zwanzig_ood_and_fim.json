@@ -8,7 +8,7 @@
   },
   "dgeneric_version": "0.1.0",
   "git_dirty": true,
-  "git_sha": "8edc7a4c9a0d9121c49ce97d17811f800cf01838",
+  "git_sha": "5b23242b6c70e04df7fdacb673d0096558c1ea17",
   "hardware": {
     "cpu_count": 10,
     "jax_backend": "cpu",
@@ -484,8 +484,8 @@
     2026,
     99
   ],
-  "sha256_digest": "0714c7d43d493039feeebae1f20faab8186540ed5c56d9da9be712382839d968",
-  "timestamp_utc": "2026-11-29T19:27:45.190710Z",
+  "sha256_digest": "1a881d4ed3b212f76a6573041ca35d2cdfffb0efb04818412229b4fd6186d267",
+  "timestamp_utc": "2026-11-29T19:58:22.256812Z",
   "tolerances": {
     "crb_z": 4.0,
     "energy_balance": 1e-13,

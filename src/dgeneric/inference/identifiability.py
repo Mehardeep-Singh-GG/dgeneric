@@ -121,6 +121,26 @@ def _whiten_jacobian(
     )
 
 
+def _mode_param_mask(
+    vt_rows: np.ndarray[Any, np.dtype[np.float64]],
+    col_norms: np.ndarray[Any, np.dtype[np.float64]],
+    tol: float,
+) -> np.ndarray[Any, np.dtype[np.bool_]]:
+    """Map singular vectors onto affected parameters robustly across unit scales."""
+    p_dim = col_norms.shape[0]
+    if vt_rows.shape[0] == 0:
+        return np.zeros((p_dim,), dtype=np.bool_)
+    raw_loadings = np.abs(vt_rows)
+    mask: np.ndarray[Any, np.dtype[np.bool_]] = np.asarray(np.max(raw_loadings, axis=0) > tol, dtype=np.bool_)
+    weighted = raw_loadings * col_norms[None, :]
+    row_norms = np.linalg.norm(weighted, axis=1)
+    valid_rows = row_norms > 0.0
+    if bool(np.any(valid_rows)):
+        rel_contrib = weighted[valid_rows, :] / row_norms[valid_rows, None]
+        mask = np.asarray(mask | (np.max(rel_contrib, axis=0) > tol), dtype=np.bool_)
+    return mask
+
+
 @dataclass(frozen=True)
 class FisherIdentifiabilityResult:
     """Result of Gauss--Newton Fisher Information SVD identifiability diagnostics."""
@@ -236,12 +256,16 @@ def fisher_information_svd(
     p_dim = int(theta0.shape[0])
     if p_dim < 1:
         raise ValueError("params contains no differentiable float64 leaves.")
+    if not bool(np.all(np.isfinite(np.asarray(theta0, dtype=np.float64)))):
+        raise ValueError("params contains NaN or Inf.")
 
     y0 = as_f64(assert_float64(predict_fn(params), name="predict_fn(params)"))
     obs_shape = tuple(int(d) for d in y0.shape)
     m_dim = int(y0.size)
     if m_dim < 1:
         raise ValueError("predict_fn(params) returned an empty observation array.")
+    if not bool(np.all(np.isfinite(np.asarray(y0, dtype=np.float64)))):
+        raise ValueError("predict_fn(params) contains NaN or Inf.")
 
     def _flat_predict(theta_vec: Array) -> Array:
         p_full = eqx.combine(unravel_fn(theta_vec), static_params)
@@ -296,17 +320,16 @@ def fisher_information_svd(
     slop_params = np.zeros((p_dim,), dtype=bool)
     crb = pinv_crb.copy()
 
+    col_norms = np.linalg.norm(j_white, axis=0)
     if bool(np.any(unid_modes)):
-        null_loadings = np.linalg.norm(vt_full[unid_modes, :], axis=0)
-        unid_param_mask = null_loadings > direction_loading_tol
+        unid_param_mask = _mode_param_mask(vt_full[unid_modes, :], col_norms, direction_loading_tol)
         if s_max <= 0.0:
             unid_param_mask[:] = True
         ident_params = ~unid_param_mask
         crb[unid_param_mask] = np.inf
 
     if bool(np.any(slop_modes)):
-        slop_loadings = np.linalg.norm(vt_full[slop_modes, :], axis=0)
-        slop_params = slop_loadings > direction_loading_tol
+        slop_params = _mode_param_mask(vt_full[slop_modes, :], col_norms, direction_loading_tol)
 
     if param_names is None:
         resolved_names = _infer_param_names(dyn_params, p_dim)

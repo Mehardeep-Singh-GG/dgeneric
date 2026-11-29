@@ -91,6 +91,21 @@ def _wrap_potential_tuple(fns: Sequence[PotentialFn]) -> tuple[PotentialFn, ...]
     return tuple(wrap_pytree_callable(fn) for fn in fns)
 
 
+def _zero_anchored_mlp(
+    dz: Array,
+    weights: tuple[Array, ...],
+    biases: tuple[Array, ...],
+    act_fn: Callable[[Array], Array],
+) -> Array:
+    """Evaluate a bias-propagated MLP difference ``phi(dz) - phi(0)``."""
+    h = dz
+    h0 = jnp.zeros_like(dz)
+    for w, b in zip(weights, biases, strict=True):
+        h = act_fn(w @ h + b)
+        h0 = act_fn(w @ h0 + b)
+    return h - h0
+
+
 class _EnergyGradWrapper(eqx.Module):
     """Differentiable gradient callable wrapping an energy potential module."""
 
@@ -373,12 +388,8 @@ class LearnableEnergy(eqx.Module):
     def _mlp_val(self, dz: Array) -> Array:
         if not self.use_mlp or not self.mlp_w:
             return jnp.asarray(0.0, dtype=jnp.float64)
-        h = dz
-        h0 = jnp.zeros_like(dz)
-        for w, b in zip(self.mlp_w, self.mlp_b, strict=True):
-            h = jax.nn.silu(w @ h + b)
-            h0 = jax.nn.silu(b)
-        return jnp.asarray(jnp.dot(self.mlp_out_w, h - h0), dtype=jnp.float64)
+        diff = _zero_anchored_mlp(dz, self.mlp_w, self.mlp_b, jax.nn.silu)
+        return jnp.asarray(jnp.dot(self.mlp_out_w, diff), dtype=jnp.float64)
 
     def __call__(self, z: Array, params: PyTree = None) -> Array:
         assert_float64(z, name="z")
@@ -458,12 +469,8 @@ class LearnableSkewMatrix(eqx.Module):
     def __call__(self, z: Array, _params: PyTree = None) -> Array:
         mat = self.base_raw
         if self.use_mlp and self.mlp_w:
-            h = z - self.z_ref
-            h0 = jnp.zeros_like(h)
-            for w, b in zip(self.mlp_w, self.mlp_b, strict=True):
-                h = jnp.tanh(w @ h + b)
-                h0 = jnp.tanh(b)
-            delta = (self.mlp_out_w @ (h - h0)).reshape((self.dim, self.dim))
+            diff = _zero_anchored_mlp(z - self.z_ref, self.mlp_w, self.mlp_b, jnp.tanh)
+            delta = (self.mlp_out_w @ diff).reshape((self.dim, self.dim))
             mat = mat + delta
         return assert_float64(0.5 * (mat - mat.T), name="learnable_skew_raw")
 
@@ -535,12 +542,8 @@ class LearnableMetricFactor(eqx.Module):
     def __call__(self, z: Array, _params: PyTree = None) -> Array:
         b_mat = self.base_b
         if self.use_mlp and self.mlp_w:
-            h = z - self.z_ref
-            h0 = jnp.zeros_like(h)
-            for w, b in zip(self.mlp_w, self.mlp_b, strict=True):
-                h = jnp.tanh(w @ h + b)
-                h0 = jnp.tanh(b)
-            delta = (self.mlp_out_w @ (h - h0)).reshape((self.dim, self.rank))
+            diff = _zero_anchored_mlp(z - self.z_ref, self.mlp_w, self.mlp_b, jnp.tanh)
+            delta = (self.mlp_out_w @ diff).reshape((self.dim, self.rank))
             b_mat = b_mat + delta
         return assert_float64(b_mat, name="learnable_metric_factor")
 
@@ -870,23 +873,47 @@ class TrajectoryObservation:
         assert_float64(self.zs_obs, name="TrajectoryObservation.zs_obs")
         ts_arr = as_f64(self.ts)
         zs_arr = as_f64(self.zs_obs)
+        ts_np = np.asarray(ts_arr, dtype=np.float64)
+        zs_np = np.asarray(zs_arr, dtype=np.float64)
         if ts_arr.ndim != 1 or ts_arr.shape[0] < 2:
             raise ValueError(f"ts must be 1D with length >= 2, got {ts_arr.shape}.")
-        if zs_arr.ndim != 2 or zs_arr.shape[0] != ts_arr.shape[0]:
+        if not bool(np.all(np.isfinite(ts_np))):
+            raise ValueError("TrajectoryObservation.ts contains NaN or Inf.")
+        if not bool(np.all(np.diff(ts_np) > 0.0)):
+            raise ValueError("TrajectoryObservation.ts must be strictly increasing.")
+        if zs_arr.ndim != 2 or zs_arr.shape[0] != ts_arr.shape[0] or zs_arr.shape[1] < 1:
             raise ValueError(
-                f"zs_obs must have shape ({ts_arr.shape[0]}, obs_dim), got {zs_arr.shape}."
+                f"zs_obs must have shape ({ts_arr.shape[0]}, obs_dim) with obs_dim >= 1, got {zs_arr.shape}."
             )
+        if not bool(np.all(np.isfinite(zs_np))):
+            raise ValueError("TrajectoryObservation.zs_obs contains NaN or Inf.")
         object.__setattr__(self, "ts", ts_arr)
         object.__setattr__(self, "zs_obs", zs_arr)
 
         if self.z0 is not None:
             assert_float64(self.z0, name="TrajectoryObservation.z0")
             z0_arr = as_f64(self.z0)
+            z0_np = np.asarray(z0_arr, dtype=np.float64)
+            if z0_arr.ndim != 1 or z0_arr.shape[0] < 1:
+                raise ValueError(f"z0 must be a non-empty 1D vector, got {z0_arr.shape}.")
+            if not bool(np.all(np.isfinite(z0_np))):
+                raise ValueError("TrajectoryObservation.z0 contains NaN or Inf.")
             object.__setattr__(self, "z0", z0_arr)
 
         if self.weights is not None:
             assert_float64(self.weights, name="TrajectoryObservation.weights")
             w_arr = as_f64(self.weights)
+            w_np = np.asarray(w_arr, dtype=np.float64)
+            if not bool(np.all(np.isfinite(w_np))):
+                raise ValueError("TrajectoryObservation.weights contains NaN or Inf.")
+            if not bool(np.all(w_np >= 0.0)):
+                raise ValueError("TrajectoryObservation.weights must be non-negative.")
+            try:
+                np.broadcast_shapes(w_arr.shape, zs_arr.shape)
+            except ValueError as exc:
+                raise ValueError(
+                    f"TrajectoryObservation.weights shape {w_arr.shape} is not broadcastable to zs_obs shape {zs_arr.shape}."
+                ) from exc
             object.__setattr__(self, "weights", w_arr)
 
 
@@ -1129,26 +1156,35 @@ def fit_generic_model(
     best_target = curr_target
     stale_steps = 0
     converged = False
+    _eval_loss = eqx.filter_jit(_loss_from_target)
 
     for _step in range(num_steps):
-        curr_target, opt_state, loss_arr, gnorm_arr = _train_step(curr_target, opt_state)
+        prev_target = curr_target
+        curr_target, opt_state, loss_arr, gnorm_arr = _train_step(prev_target, opt_state)
         l_val = float(loss_arr)
         g_val = float(gnorm_arr)
         loss_hist.append(l_val)
         gnorm_hist.append(g_val)
 
-        if l_val < best_loss:
+        # _train_step evaluates loss_arr at prev_target prior to applying the update.
+        if math.isfinite(l_val) and l_val < best_loss:
             best_loss = l_val
-            best_target = curr_target
+            best_target = prev_target
             stale_steps = 0
         else:
             stale_steps += 1
 
-        if g_val <= tol:
+        if math.isfinite(g_val) and g_val <= tol:
             converged = True
             break
         if patience is not None and stale_steps >= patience:
             break
+
+    # Evaluate final post-update iterate so an improved last step is retained and final_loss matches best_target.
+    final_eval = float(_eval_loss(curr_target))
+    if math.isfinite(final_eval) and final_eval < best_loss:
+        best_loss = final_eval
+        best_target = curr_target
 
     # Restore best-loss parameters seen during optimization
     final_target = best_target

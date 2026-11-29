@@ -289,6 +289,15 @@ dependencies = [
     { name = "sympy" },
 ]
 
+[package.optional-dependencies]
+dev = [
+    { name = "hypothesis" },
+    { name = "matplotlib" },
+    { name = "mypy" },
+    { name = "pytest" },
+    { name = "ruff" },
+]
+
 [package.dev-dependencies]
 dev = [
     { name = "hypothesis" },
@@ -301,14 +310,20 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "equinox", specifier = ">=0.11.4" },
+    { name = "hypothesis", marker = "extra == 'dev'", specifier = ">=6.100.0" },
     { name = "jax", specifier = ">=0.4.30" },
     { name = "lineax", specifier = ">=0.0.5" },
+    { name = "matplotlib", marker = "extra == 'dev'", specifier = ">=3.9.0" },
+    { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.11.0" },
     { name = "numpy", specifier = ">=1.26.0" },
     { name = "optax", specifier = ">=0.2.2" },
     { name = "optimistix", specifier = ">=0.0.7" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.2.0" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.6.0" },
     { name = "scipy", specifier = ">=1.13.0" },
     { name = "sympy", specifier = ">=1.13.0" },
 ]
+provides-extras = ["dev"]
 
 [package.metadata.requires-dev]
 dev = [
