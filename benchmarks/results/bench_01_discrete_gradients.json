@@ -1,0 +1,45 @@
+{
+  "checks": {
+    "avf_chain_rule": true,
+    "gonzalez_chain_rule": true,
+    "itoh_abe_chain_rule": true,
+    "zero_dz_jacobian_smooth": true
+  },
+  "dgeneric_version": "0.1.0",
+  "git_dirty": true,
+  "git_sha": "8edc7a4c9a0d9121c49ce97d17811f800cf01838",
+  "hardware": {
+    "cpu_count": 10,
+    "jax_backend": "cpu",
+    "jax_devices": [
+      "cpu:cpu"
+    ],
+    "machine": "arm64",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "processor": "arm",
+    "system": "Darwin"
+  },
+  "jax_version": "0.12.1",
+  "jax_x64_enabled": true,
+  "metadata": {},
+  "name": "bench_01_discrete_gradients",
+  "passed": true,
+  "python_version": "3.12.15",
+  "raw_residuals": {
+    "avf_max_rel_err": 1.1102230246251565e-16,
+    "gonzalez_max_rel_err": 2.3424921355916326e-15,
+    "itoh_abe_max_rel_err": 2.342492135598095e-15,
+    "overall_max_rel_err": 2.342492135598095e-15,
+    "zero_dz_jacobian_rel_err": 1.1082994793631781e-16
+  },
+  "schema_version": "dgeneric.certificate.v1",
+  "seeds": [
+    0
+  ],
+  "sha256_digest": "56d07236c0b82591c784e1dd4a3c96f142280124fb42e0430e4629a98871c577",
+  "timestamp_utc": "2026-11-29T19:23:06.033631Z",
+  "tolerances": {
+    "chain_rule": 1e-14,
+    "zero_dz_jacobian": 1e-13
+  }
+}

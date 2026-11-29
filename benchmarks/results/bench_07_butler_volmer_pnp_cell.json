@@ -1,0 +1,43 @@
+{
+  "checks": {
+    "gauss_law_lt_1e13": true,
+    "system_audit": true,
+    "trajectory_audit": true
+  },
+  "dgeneric_version": "0.1.0",
+  "git_dirty": true,
+  "git_sha": "8edc7a4c9a0d9121c49ce97d17811f800cf01838",
+  "hardware": {
+    "cpu_count": 10,
+    "jax_backend": "cpu",
+    "jax_devices": [
+      "cpu:cpu"
+    ],
+    "machine": "arm64",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "processor": "arm",
+    "system": "Darwin"
+  },
+  "jax_version": "0.12.1",
+  "jax_x64_enabled": true,
+  "metadata": {},
+  "name": "bench_07_butler_volmer_pnp_cell",
+  "passed": true,
+  "python_version": "3.12.15",
+  "raw_residuals": {
+    "gauss_law_residual": 7.993605777301127e-15,
+    "internal_entropy_prod_min": 0.1495356772249751,
+    "noise_fdt_rel": 1.7235912791975376e-16,
+    "port_energy_balance_rel": 7.28583859910259e-17
+  },
+  "schema_version": "dgeneric.certificate.v1",
+  "seeds": [
+    0
+  ],
+  "sha256_digest": "32ba8be0ae80c77dd8eb8768e7308306d56dafa5de0e63e4b7e79ea4cba22f92",
+  "timestamp_utc": "2026-11-29T19:24:41.044733Z",
+  "tolerances": {
+    "gauss_law": 1e-13,
+    "port_balance": 1e-13
+  }
+}

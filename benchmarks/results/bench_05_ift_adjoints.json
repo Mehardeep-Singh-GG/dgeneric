@@ -1,0 +1,46 @@
+{
+  "checks": {
+    "dg_grad_lt_1e10": true,
+    "gmres_n260_parity": true,
+    "o1_memory_invariance": true,
+    "pos_grad_lt_1e10": true,
+    "ris_grad_lt_1e10": true
+  },
+  "dgeneric_version": "0.1.0",
+  "git_dirty": true,
+  "git_sha": "8edc7a4c9a0d9121c49ce97d17811f800cf01838",
+  "hardware": {
+    "cpu_count": 10,
+    "jax_backend": "cpu",
+    "jax_devices": [
+      "cpu:cpu"
+    ],
+    "machine": "arm64",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "processor": "arm",
+    "system": "Darwin"
+  },
+  "jax_version": "0.12.1",
+  "jax_x64_enabled": true,
+  "metadata": {},
+  "name": "bench_05_ift_adjoints",
+  "passed": true,
+  "python_version": "3.12.15",
+  "raw_residuals": {
+    "dg_grad_rel_err": 4.618108331224498e-12,
+    "gmres_n260_rel_err": 0.0,
+    "o1_memory_byte_ratio": 1.0,
+    "pos_grad_rel_err": 4.1745566952671105e-12,
+    "ris_grad_rel_err": 6.750169438697665e-13
+  },
+  "schema_version": "dgeneric.certificate.v1",
+  "seeds": [
+    0
+  ],
+  "sha256_digest": "43d13ff936a465322a9e35ef17b72783d25250102b1c4096affc345dc95f998f",
+  "timestamp_utc": "2026-11-29T19:23:40.615551Z",
+  "tolerances": {
+    "ift_grad_rel": 1e-10,
+    "o1_byte_ratio": 1.0
+  }
+}

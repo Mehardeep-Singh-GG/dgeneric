@@ -1,0 +1,66 @@
+{
+  "checks": {
+    "euler_h2_order": true,
+    "ns_dg_audit": true,
+    "ns_dg_beats_rk4": true,
+    "poiseuille_h2_order": true
+  },
+  "dgeneric_version": "0.1.0",
+  "git_dirty": true,
+  "git_sha": "8edc7a4c9a0d9121c49ce97d17811f800cf01838",
+  "hardware": {
+    "cpu_count": 10,
+    "jax_backend": "cpu",
+    "jax_devices": [
+      "cpu:cpu"
+    ],
+    "machine": "arm64",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "processor": "arm",
+    "system": "Darwin"
+  },
+  "jax_version": "0.12.1",
+  "jax_x64_enabled": true,
+  "metadata": {
+    "euler_errs": [
+      0.040797071297886706,
+      0.013311274106659242,
+      0.0034123246501619534
+    ],
+    "euler_hs": [
+      0.7853981633974483,
+      0.39269908169872414,
+      0.19634954084936207
+    ],
+    "poiseuille_dys": [
+      0.0625,
+      0.03125,
+      0.015625
+    ],
+    "poiseuille_errs": [
+      0.0039062499999998586,
+      0.0009765624999997571,
+      0.00024414062499990473
+    ]
+  },
+  "name": "bench_09_compressible_ns_and_poiseuille",
+  "passed": true,
+  "python_version": "3.12.15",
+  "raw_residuals": {
+    "euler_convergence_order": 1.9638218503928324,
+    "ns_delta_s_min_rel": 0.001665222520589399,
+    "ns_dg_energy_rel": 4.4831075787614825e-16,
+    "ns_rk4_energy_rel": 4.377957494888482e-06,
+    "poiseuille_convergence_order": 2.0000000000002043
+  },
+  "schema_version": "dgeneric.certificate.v1",
+  "seeds": [
+    0
+  ],
+  "sha256_digest": "4eb4fc5b880d9e42f719f37f2c0091303a36065afcea0d83d442f20219f24d2f",
+  "timestamp_utc": "2026-11-29T19:25:13.815536Z",
+  "tolerances": {
+    "energy_balance": 1e-13,
+    "spatial_order_min": 1.9
+  }
+}

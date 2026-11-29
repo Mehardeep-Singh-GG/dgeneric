@@ -1,0 +1,77 @@
+{
+  "checks": {
+    "euler_maruyama_exploded": true,
+    "pathwise_energy_lt_1e13": true,
+    "pathwise_noise_leak_lt_1e14": true,
+    "sf_within_3sigma": true
+  },
+  "dgeneric_version": "0.1.0",
+  "git_dirty": true,
+  "git_sha": "8edc7a4c9a0d9121c49ce97d17811f800cf01838",
+  "hardware": {
+    "cpu_count": 10,
+    "jax_backend": "cpu",
+    "jax_devices": [
+      "cpu:cpu"
+    ],
+    "machine": "arm64",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "processor": "arm",
+    "system": "Darwin"
+  },
+  "jax_version": "0.12.1",
+  "jax_x64_enabled": true,
+  "metadata": {
+    "k_b": 0.5,
+    "k_eff": [
+      1.560722576129026,
+      3.0614674589207183,
+      4.444561864156817,
+      5.65685424949238,
+      6.651756898420362,
+      7.391036260090294,
+      7.8462822432258434,
+      8.0
+    ],
+    "s_mean": [
+      0.5014772027661801,
+      0.5004512828113356,
+      0.48836576119817793,
+      0.4909435599272299,
+      0.5002147755317663,
+      0.5055094191933831,
+      0.498848976191074,
+      0.5121454359583246
+    ],
+    "s_se": [
+      0.008855883837000162,
+      0.009038421124445497,
+      0.008891032739660808,
+      0.008942215571243868,
+      0.009481630904705513,
+      0.009327822445038539,
+      0.009243027659776302,
+      0.01324163661307974
+    ]
+  },
+  "name": "bench_12_equilibrium_sk_high_cfl",
+  "passed": true,
+  "python_version": "3.12.15",
+  "raw_residuals": {
+    "cfl": 4.0,
+    "chi2_pvalue": 0.8657769362126384,
+    "max_abs_z": 1.274467006231965,
+    "max_energy_drift": 2.6201263381153694e-14,
+    "max_noise_leak": 7.105427357601002e-15
+  },
+  "schema_version": "dgeneric.certificate.v1",
+  "seeds": [
+    555
+  ],
+  "sha256_digest": "0f4211de5ed4e671046061496294d1aea5afd411bd87dde81b57206e11ae4a9f",
+  "timestamp_utc": "2026-11-29T19:25:50.411311Z",
+  "tolerances": {
+    "pathwise_conservation": 1e-14,
+    "z_threshold": 3.0
+  }
+}
