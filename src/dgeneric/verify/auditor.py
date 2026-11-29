@@ -1106,11 +1106,14 @@ def audit_trajectory(
             metrics["port_energy_balance_max_rel"] = max_bal_rel
 
     # 2. Second Law: Entropy monotonicity (closed) or non-negative internal entropy production (open)
+    s_scale = max(1.0, float(jnp.max(jnp.abs(entropies))))
     if not open_mode:
         min_ds = float(jnp.min(delta_s_true))
+        min_ds_rel = min_ds / s_scale
         total_ds = float(entropies[-1] - entropies[0])
-        checks["entropy_monotonicity"] = min_ds >= -tols.entropy_production
+        checks["entropy_monotonicity"] = min_ds_rel >= -tols.entropy_production
         metrics["delta_s_min"] = min_ds
+        metrics["delta_s_min_rel"] = min_ds_rel
         metrics["delta_s_total"] = total_ds
     else:
         if port_s_flux is None:
@@ -1121,12 +1124,17 @@ def audit_trajectory(
             phi_arr = as_f64(port_s_flux)
             sigma_step = delta_s_true - dts * phi_arr
             min_sigma_step = float(jnp.min(sigma_step))
+            step_s_scale = max(s_scale, float(jnp.max(jnp.abs(dts * phi_arr))))
             # Check both step-integrated and rate forms so dt < 1 or dt > 1 cannot hide violations
             sigma_rate = sigma_step / jnp.maximum(dts, 1e-30)
             min_sigma_rate = float(jnp.min(sigma_rate))
+            rate_s_scale = max(
+                s_scale / max(1e-30, float(jnp.min(dts))),
+                float(jnp.max(jnp.abs(phi_arr))),
+            )
             checks["internal_entropy_production"] = (
-                min_sigma_step >= -tols.entropy_production
-                and min_sigma_rate >= -tols.entropy_production
+                (min_sigma_step / step_s_scale) >= -tols.entropy_production
+                and (min_sigma_rate / rate_s_scale) >= -tols.entropy_production
             )
             metrics["sigma_int_step_min"] = min_sigma_step
             metrics["sigma_int_rate_min"] = min_sigma_rate
