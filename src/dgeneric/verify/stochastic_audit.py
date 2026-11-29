@@ -18,9 +18,11 @@ import numpy as np
 from jaxtyping import Array, ArrayLike
 from scipy import optimize, special, stats
 
+from dgeneric.core.operators import ZeroOnsagerOperator
 from dgeneric.core.system import GeneralizedGenericSystem, GenericSystem
 from dgeneric.integrators.base import AnySystem, unpack_system
 from dgeneric.integrators.stochastic import (
+    _row_divergence_exact,
     compute_onsager_divergence_exact,
     compute_poisson_divergence_exact,
 )
@@ -372,7 +374,7 @@ def static_structure_factor(
                 f"s_exact shape {exact_arr.shape} does not match grid_shape {grid_shape}."
             )
     elif s_exact_fn is not None:
-        exact_arr = np.asarray(s_exact_fn(k_eff_norm), dtype=np.float64)
+        exact_arr = _to_f64_numpy(s_exact_fn(k_eff_norm), name="s_exact")
         if exact_arr.shape != grid_shape:
             raise ValueError(
                 f"s_exact_fn returned shape {exact_arr.shape}, expected {grid_shape}."
@@ -402,13 +404,33 @@ def static_structure_factor(
             passed=True,
         )
 
-    # Analytical Gaussian MC standard error per mode: S_exact(k) * sqrt(var_factor / N_samples)
-    s_mc_se = exact_arr * np.sqrt(var_factor / float(n_samples))
-    safe_mc_se = np.where(s_mc_se > 0.0, s_mc_se, np.inf)
-    safe_emp_se = np.where(s_se > 0.0, s_se, np.inf)
+    if bool(np.any(exact_arr < 0.0)):
+        raise ValueError(
+            "Analytical structure factor s_exact must be non-negative on all modes; "
+            f"got min(s_exact) = {float(np.min(exact_arr)):.6e}."
+        )
 
-    z_exact = np.where(indep_mask, (s_mean - exact_arr) / safe_mc_se, 0.0)
-    z_emp = np.where(indep_mask, (s_mean - exact_arr) / safe_emp_se, 0.0)
+    # Analytical Gaussian MC standard error per mode: S_exact(k) * sqrt(var_factor / N_samples)
+    zero_mode_tol = 1e-24
+    s_mc_se = exact_arr * np.sqrt(var_factor / float(n_samples))
+
+    pos_exact = s_mc_se > 0.0
+    safe_mc_se = np.where(pos_exact, s_mc_se, 1.0)
+    z_zero_exact = np.where(np.abs(s_mean) <= zero_mode_tol, 0.0, np.inf)
+    z_exact = np.where(
+        indep_mask,
+        np.where(pos_exact, (s_mean - exact_arr) / safe_mc_se, z_zero_exact),
+        0.0,
+    )
+
+    pos_emp = s_se > 0.0
+    safe_emp_se = np.where(pos_emp, s_se, 1.0)
+    z_zero_emp = np.where(np.abs(s_mean - exact_arr) <= zero_mode_tol, 0.0, np.inf)
+    z_emp = np.where(
+        indep_mask,
+        np.where(pos_emp, (s_mean - exact_arr) / safe_emp_se, z_zero_emp),
+        0.0,
+    )
 
     z_indep = z_exact[indep_mask]
     z_emp_indep = z_emp[indep_mask]
@@ -417,8 +439,10 @@ def static_structure_factor(
 
     chi2_stat = float(np.sum(z_indep ** 2)) if dof > 0 else 0.0
     chi2_red = chi2_stat / float(dof) if dof > 0 else 0.0
-    chi2_p = float(stats.chi2.sf(chi2_stat, df=dof)) if dof > 0 else 1.0
-    within_band = bool(max_abs_z <= z_threshold)
+    chi2_p = float(stats.chi2.sf(chi2_stat, df=dof)) if (dof > 0 and math.isfinite(chi2_stat)) else (
+        1.0 if dof == 0 else 0.0
+    )
+    within_band = bool(math.isfinite(max_abs_z) and max_abs_z <= z_threshold)
 
     return StructureFactorResult(
         s_mean=s_mean,
@@ -560,15 +584,36 @@ def audit_fokker_planck_residual(
             f = f + kb_f64 * compute_poisson_divergence_exact(system, zz, params=params)
         return assert_float64(f, name="fp_ito_drift")
 
-    def _current_velocity(zz: Array) -> Array:
+    noise_dim = int(onsager.noise_dim)
+    has_noise_factor = (not isinstance(onsager, ZeroOnsagerOperator)) and (noise_dim > 0)
+
+    def _d_half_mv(zz: Array, vec: Array) -> Array:
+        """Apply actual SDE diffusion tensor D_half(z) = B(z) B(z)^T strictly via noise_mv."""
+        if not has_noise_factor:
+            return jnp.zeros_like(vec)
         ge = pots.grad_energy(zz, params)
+        xi_zero = jnp.zeros((noise_dim,), dtype=jnp.float64)
+        _, vjp_fn = jax.vjp(
+            lambda xi: onsager.noise_mv(zz, xi, params=params, grad_e=ge),
+            xi_zero,
+        )
+        (bt_v,) = vjp_fn(vec)
+        out = onsager.noise_mv(zz, as_f64(bt_v), params=params, grad_e=ge)
+        return assert_float64(out, name="fp_d_half_mv")
+
+    def _current_velocity(zz: Array) -> Array:
         grad_phi: Array = jax.grad(_log_rho)(zz)
         f_ito = _ito_drift_fn(zz)
-        # Note: true FP diffusion divergence ALWAYS subtracts k_B div(M), independent of include_div_m!
-        true_div_m = compute_onsager_divergence_exact(system, zz, params=params)
-        diff_grad = onsager.mv(zz, grad_phi, params=params, grad_e=ge)
+        # True Fokker-Planck diffusion operator uses actual SDE noise tensor D_half = B B^T
+        # (independent of M and include_div_m), catching broken FDT (B B^T != M) directly!
+        if has_noise_factor:
+            div_d_half = _row_divergence_exact(_d_half_mv, zz)
+            diff_grad = _d_half_mv(zz, grad_phi)
+        else:
+            div_d_half = jnp.zeros_like(zz)
+            diff_grad = jnp.zeros_like(zz)
         return assert_float64(
-            f_ito - kb_f64 * true_div_m - kb_f64 * diff_grad,
+            f_ito - kb_f64 * div_d_half - kb_f64 * diff_grad,
             name="fp_current_velocity",
         )
 

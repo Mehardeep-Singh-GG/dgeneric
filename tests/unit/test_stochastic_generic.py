@@ -1217,3 +1217,118 @@ def test_api_reproducibility_deterministic_limit_gmres_and_precision_guards() ->
     # Helper compute_ito_drift k_B=0 fast-path
     zero_drift = compute_ito_drift(sys, as_f64([0.4, 0.1]), k_B=0.0)
     assert float(jnp.max(jnp.abs(zero_drift))) == 0.0
+
+
+def test_adversarial_regressions_broken_fdt_s_exact_and_batched_z0() -> None:
+    """Regression tests for broken-FDT FP detection, invalid/zero s_exact, and batched z0 guards."""
+    # 1. audit_fokker_planck_residual must reject broken FDT (B B^T != M) and zero-noise M != 0
+    space1 = StateSpace.vector(dim=1)
+    pots1 = ThermodynamicPotentials(
+        energy_fn=lambda _z, _p: jnp.asarray(0.0, dtype=jnp.float64),
+        entropy_fn=lambda z, _p: -0.5 * (z[0] ** 2) - 0.25 * (z[0] ** 4),
+    )
+
+    def m_1d(z: jax.Array, _p: Any) -> jax.Array:
+        return jnp.asarray([[1.0 + 0.6 * jnp.tanh(z[0])]], dtype=jnp.float64)
+
+    def b_true(z: jax.Array, _p: Any) -> jax.Array:
+        return jnp.asarray([[jnp.sqrt(1.0 + 0.6 * jnp.tanh(z[0]))]], dtype=jnp.float64)
+
+    def b_hot(z: jax.Array, _p: Any) -> jax.Array:
+        return 2.0 * b_true(z, _p)  # B B^T = 4 M != M (4x hotter bath!)
+
+    sys_ok = GenericSystem(
+        potentials=pots1,
+        poisson=ZeroPoissonOperator(),
+        onsager=ExplicitOnsagerOperator(m_1d, noise_factor_fn=b_true, noise_dim=1),
+        state_space=space1,
+    )
+    sys_hot = GenericSystem(
+        potentials=pots1,
+        poisson=ZeroPoissonOperator(),
+        onsager=ExplicitOnsagerOperator(m_1d, noise_factor_fn=b_hot, noise_dim=1),
+        state_space=space1,
+    )
+    sys_zero_b = GenericSystem(
+        potentials=pots1,
+        poisson=ZeroPoissonOperator(),
+        onsager=ExplicitOnsagerOperator(m_1d, noise_factor_fn=None, noise_dim=0),
+        state_space=space1,
+    )
+    probes = as_f64([[-1.1], [-0.3], [0.4], [1.2]])
+    fp_ok = audit_fokker_planck_residual(sys_ok, probes, k_B=1.0, tol=1e-13)
+    fp_ok.raise_if_failed()
+    assert fp_ok.max_abs_residual < 1e-14
+
+    fp_hot = audit_fokker_planck_residual(sys_hot, probes, k_B=1.0, tol=1e-12)
+    assert fp_hot.passed is False
+    assert fp_hot.max_abs_residual > 1.0
+
+    fp_zero_b = audit_fokker_planck_residual(sys_zero_b, probes, k_B=1.0, tol=1e-12)
+    assert fp_zero_b.passed is False
+    assert fp_zero_b.max_abs_residual > 0.5
+
+    # 2. static_structure_factor rejects negative s_exact and detects violated zero modes
+    rng = np.random.default_rng(7)
+    samples = rng.normal(loc=5.0, scale=1.0, size=(200, 8)).astype(np.float64)
+    with pytest.raises(ValueError, match="non-negative"):
+        static_structure_factor(samples, s_exact=np.full((8,), -1.0, dtype=np.float64))
+    with pytest.raises(ValueError, match="non-negative"):
+        static_structure_factor(samples, s_exact_fn=lambda k: np.full_like(k, -0.5))
+
+    s_ex_zero = np.ones((8,), dtype=np.float64)
+    s_ex_zero[0] = 0.0
+    sf_viol = static_structure_factor(
+        samples, s_exact=s_ex_zero, exclude_zero_mode=False, z_threshold=3.0
+    )
+    assert sf_viol.passed is False
+    assert sf_viol.all_within_band is False
+    assert sf_viol.z_scores is not None and math.isinf(float(sf_viol.z_scores[0]))
+    assert sf_viol.chi2_pvalue == 0.0
+
+    # Zero-mean samples satisfy exact zero mode s_exact[0] = 0.0 cleanly
+    samples_zero_mean = samples - np.mean(samples, axis=1, keepdims=True)
+    sf_zero_ok = static_structure_factor(
+        samples_zero_mean, s_exact=s_ex_zero, exclude_zero_mode=False, z_threshold=4.0
+    )
+    assert sf_zero_ok.z_scores is not None and float(sf_zero_ok.z_scores[0]) == 0.0
+
+    # 3. integrate_ensemble accepts 2D float64 np.ndarray z0 and enforces positive_mask on batches
+    pos_space = StateSpace.vector(dim=2, positive_mask=[True, True])
+    pos_pots = ThermodynamicPotentials(
+        energy_fn=lambda z, _p: z[0] + z[1],
+        entropy_fn=lambda z, _p: -0.5 * jnp.sum((z - 1.0) ** 2),
+    )
+    pos_ch = OnsagerChannel.from_functions(
+        noise_dim=1,
+        apply_c_fn=lambda _z, v, _p, _ge: jnp.asarray([v[0] - v[1]], dtype=jnp.float64),
+        apply_c_adj_fn=lambda _z, q, _p, _ge: jnp.stack([q[0], -q[0]]),
+        apply_gamma_fn=lambda _z, q, _p: 0.1 * q,
+        apply_gamma_sqrt_fn=lambda _z, dw, _p: math.sqrt(0.1) * dw,
+    )
+    pos_sys = GenericSystem(
+        potentials=pos_pots,
+        poisson=ZeroPoissonOperator(),
+        onsager=ChannelSumOnsager((pos_ch,)),
+        state_space=pos_space,
+    )
+    integ = DelongDonevExplicitMidpoint(k_B=1e-4, drift_mode="exact")
+    ts_short = jnp.linspace(0.0, 0.05, 6, dtype=jnp.float64)
+
+    z0_np_ok = np.array([[1.2, 0.8], [0.9, 1.1], [1.5, 0.5], [1.0, 1.0]], dtype=np.float64)
+    ens_np = integ.integrate_ensemble(pos_sys, z0_np_ok, ts_short, seed=12)
+    assert ens_np.n_ens == 4
+    assert ens_np.z_final.shape == (4, 2)
+    assert ens_np.z_final.dtype == jnp.float64
+
+    with pytest.raises(PrecisionError):
+        integ.integrate_ensemble(pos_sys, z0_np_ok.astype(np.float32), ts_short, seed=12)
+
+    z0_bad_jax = jnp.array([[-1.0, 2.0], [1.0, 1.0]], dtype=jnp.float64)
+    with pytest.raises(ValueError, match="positivity"):
+        integ.integrate_ensemble(pos_sys, z0_bad_jax, ts_short, seed=12)
+
+    z0_bad_np = np.array([[0.0, 2.0], [1.0, 1.0]], dtype=np.float64)
+    with pytest.raises(ValueError, match="positivity"):
+        integ.integrate_ensemble(pos_sys, z0_bad_np, ts_short, seed=12)
+

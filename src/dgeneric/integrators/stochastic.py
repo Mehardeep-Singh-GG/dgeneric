@@ -32,6 +32,7 @@ from typing import Any, Literal, TypeAlias, cast
 import equinox as eqx
 import jax
 import jax.numpy as jnp
+import numpy as np
 from jaxtyping import Array, ArrayLike
 
 from dgeneric.core.discrete_grad import DiscreteGradient, GonzalezDiscreteGradient
@@ -1740,7 +1741,7 @@ class StochasticGENERICIntegrator(eqx.Module):
 
         dim = base_sys.state_space.dim
         z0_is_batch = (
-            isinstance(z0, jax.Array)
+            isinstance(z0, (jax.Array, np.ndarray))
             and z0.ndim == 2
             and z0.shape[1] == dim
         )
@@ -1755,7 +1756,7 @@ class StochasticGENERICIntegrator(eqx.Module):
         else:
             if n_ens is None:
                 if z0_is_batch:
-                    resolved_n_ens = int(cast(Array, z0).shape[0])
+                    resolved_n_ens = int(cast(Any, z0).shape[0])
                 else:
                     raise ValueError(
                         "Specify n_ens (or provide batched keys / batched z0) for integrate_ensemble."
@@ -1769,11 +1770,26 @@ class StochasticGENERICIntegrator(eqx.Module):
 
         if z0_is_batch:
             assert_float64(z0, name="z0")
-            z0_batch = as_f64(cast(Array, z0))
+            z0_batch = as_f64(cast(ArrayLike, z0))
             if z0_batch.shape != (resolved_n_ens, dim):
                 raise ValueError(
                     f"Batched z0 must have shape ({resolved_n_ens}, {dim}), got {z0_batch.shape}."
                 )
+            if not isinstance(z0_batch, jax.core.Tracer) and not isinstance(
+                base_sys.state_space.positive_mask, jax.core.Tracer
+            ):
+                z0_np = np.asarray(z0_batch, dtype=np.float64)
+                if not bool(np.all(np.isfinite(z0_np))):
+                    raise ValueError("Batched initial state z0 contains NaN or Inf.")
+                mask_np = np.asarray(base_sys.state_space.positive_mask, dtype=bool)
+                if bool(np.any(mask_np)):
+                    pos_vals = z0_np[:, mask_np]
+                    if not bool(np.all(pos_vals > 0.0)):
+                        raise ValueError(
+                            "Batched initial state z0 violates strict positivity (z_i > 0) "
+                            "on positive_mask; "
+                            f"min positive component = {float(np.min(pos_vals)):.6e}."
+                        )
         else:
             z0_flat = coerce_flat_state(system, z0)
             validate_initial_positivity(z0_flat, base_sys.state_space.positive_mask)
