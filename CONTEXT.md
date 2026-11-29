@@ -3,7 +3,7 @@
 **One-liner:** Differentiable, thermodynamically & geometrically certified Port-GENERIC, Discrete Exterior Calculus (DEC), nonlinear chemical kinetics, and discrete-FDT fluctuating hydrodynamics in Python/JAX (`float64` strictly enforced).
 
 ## Active State
-- **Current Phase:** Wave 3 (Phase 4B Continuum DEC Multiphysics + Phase 5 Stochastic GENERIC/FDT; Phases 1–3 verified & merged)
+- **Current Phase:** Wave 4 (Phases 6–7: Mori–Zwanzig Inference, FIM Identifiability, 15 Benchmarks, Examples, Docs & JCP Manuscript; Phases 0–5 verified & merged)
 - **Live Tracker:** Always read [docs/context/STATUS.md](docs/context/STATUS.md) after any context compaction.
 
 ## The Five Non-Negotiable Laws
