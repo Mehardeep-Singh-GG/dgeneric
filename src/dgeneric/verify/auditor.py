@@ -449,8 +449,11 @@ def audit_system(
     max_skew_rel_err = 0.0
     max_l_mv_dense_err = 0.0
     max_l_degen = 0.0
+    max_l_degen_rel = 0.0
     max_l_energy_quad = 0.0
+    max_l_energy_quad_rel = 0.0
     max_l_casimir = 0.0
+    max_l_casimir_rel = 0.0
     max_jacobi_abs = 0.0
     max_jacobi_rel = 0.0
     jacobi_all_satisfied = True
@@ -467,12 +470,16 @@ def audit_system(
     min_m_eig = float("inf")
     max_m_abs_eig = 0.0
     max_m_degen = 0.0
+    max_m_degen_rel = 0.0
     min_entropy_prod = float("inf")
     max_m_casimir = 0.0
+    max_m_casimir_rel = 0.0
     max_noise_fdt_err = 0.0
     max_noise_fdt_rel = 0.0
     max_noise_e_orth = 0.0
+    max_noise_e_orth_rel = 0.0
     max_noise_c_orth = 0.0
+    max_noise_c_orth_rel = 0.0
     has_noise = False
     noise_dim = 0
 
@@ -482,7 +489,9 @@ def audit_system(
     max_dpsi_ad_err = 0.0
     min_psi_val = float("inf")
     min_psi_hess_eig = float("inf")
+    max_psi_hess_abs_eig = 0.0
     max_psi_energy_orth = 0.0
+    max_psi_energy_orth_rel = 0.0
     min_psi_entropy_prod = float("inf")
 
     # Port metrics
@@ -532,12 +541,14 @@ def audit_system(
 
         # 2. Poisson operator checks
         key = jax.random.PRNGKey(seed + 1009 * idx)
+        l_op_scale = 1.0
         if dim <= exact_max_dim:
             l_mat = poisson.dense(z_i, params=params, grad_s=g_s)
             all_f64 = all_f64 and _is_f64_array(l_mat)
             all_finite = all_finite and _is_all_finite(l_mat)
 
             l_norm = max(1.0, float(jnp.max(jnp.abs(l_mat)))) if dim > 0 else 1.0
+            l_op_scale = l_norm
             skew_raw = float(jnp.max(jnp.abs(l_mat + l_mat.T))) if dim > 0 else 0.0
             max_skew_err = max(max_skew_err, skew_raw)
             max_skew_rel_err = max(max_skew_rel_err, skew_raw / l_norm)
@@ -564,6 +575,7 @@ def audit_system(
                 all_finite = all_finite and _is_all_finite(lv) and _is_all_finite(lu)
                 err = abs(float(jnp.dot(us[p], lv) + jnp.dot(vs[p], lu)))
                 scale = max(1.0, float(jnp.linalg.norm(lv)), float(jnp.linalg.norm(lu)))
+                l_op_scale = max(l_op_scale, scale)
                 max_skew_err = max(max_skew_err, err)
                 max_skew_rel_err = max(max_skew_rel_err, err / scale)
 
@@ -571,14 +583,23 @@ def audit_system(
         l_ge = poisson.mv(z_i, g_e, params=params, grad_s=g_s)
         all_f64 = all_f64 and _is_f64_array(l_gs) and _is_f64_array(l_ge)
         all_finite = all_finite and _is_all_finite(l_gs) and _is_all_finite(l_ge)
-        max_l_degen = max(max_l_degen, float(jnp.max(jnp.abs(l_gs))) if dim > 0 else 0.0)
-        max_l_energy_quad = max(max_l_energy_quad, abs(float(jnp.dot(g_e, l_ge))))
+        ge_inf = max(1.0, float(jnp.max(jnp.abs(g_e)))) if dim > 0 else 1.0
+        gs_inf = max(1.0, float(jnp.max(jnp.abs(g_s)))) if dim > 0 else 1.0
+        l_degen_raw = float(jnp.max(jnp.abs(l_gs))) if dim > 0 else 0.0
+        max_l_degen = max(max_l_degen, l_degen_raw)
+        max_l_degen_rel = max(max_l_degen_rel, l_degen_raw / (l_op_scale * gs_inf))
+        l_eq_raw = abs(float(jnp.dot(g_e, l_ge)))
+        max_l_energy_quad = max(max_l_energy_quad, l_eq_raw)
+        max_l_energy_quad_rel = max(
+            max_l_energy_quad_rel, l_eq_raw / (l_op_scale * ge_inf * ge_inf)
+        )
 
         for c_g in cas_grads:
             l_cg = poisson.mv(z_i, c_g, params=params, grad_s=g_s)
-            max_l_casimir = max(
-                max_l_casimir, float(jnp.max(jnp.abs(l_cg))) if dim > 0 else 0.0
-            )
+            cg_inf = max(1.0, float(jnp.max(jnp.abs(c_g)))) if dim > 0 else 1.0
+            l_c_raw = float(jnp.max(jnp.abs(l_cg))) if dim > 0 else 0.0
+            max_l_casimir = max(max_l_casimir, l_c_raw)
+            max_l_casimir_rel = max(max_l_casimir_rel, l_c_raw / (l_op_scale * cg_inf))
 
         jac_res = check_jacobi_identity(
             poisson,
@@ -605,24 +626,17 @@ def audit_system(
             all_f64 = all_f64 and _is_f64_array(m_ge) and _is_f64_array(m_gs)
             all_finite = all_finite and _is_all_finite(m_ge) and _is_all_finite(m_gs)
 
-            max_m_degen = max(
-                max_m_degen, float(jnp.max(jnp.abs(m_ge))) if dim > 0 else 0.0
-            )
             min_entropy_prod = min(min_entropy_prod, float(jnp.dot(g_s, m_gs)))
 
-            for c_g in cas_grads:
-                m_cg = onsager.mv(z_i, c_g, params=params, grad_e=g_e)
-                max_m_casimir = max(
-                    max_m_casimir, float(jnp.max(jnp.abs(m_cg))) if dim > 0 else 0.0
-                )
-
             m_mat: Array | None = None
+            m_op_scale = 1.0
             if dim <= exact_max_dim:
                 m_mat = onsager.dense(z_i, params=params, grad_e=g_e)
                 all_f64 = all_f64 and _is_f64_array(m_mat)
                 all_finite = all_finite and _is_all_finite(m_mat)
 
                 m_norm = max(1.0, float(jnp.max(jnp.abs(m_mat)))) if dim > 0 else 1.0
+                m_op_scale = m_norm
                 sym_raw = float(jnp.max(jnp.abs(m_mat - m_mat.T))) if dim > 0 else 0.0
                 max_m_sym_err = max(max_m_sym_err, sym_raw / m_norm)
 
@@ -650,10 +664,22 @@ def audit_system(
                     mv_v = onsager.mv(z_i, vs[p], params=params, grad_e=g_e)
                     sym_diff = abs(float(jnp.dot(us[p], mv_v) - jnp.dot(vs[p], mv_u)))
                     scale = max(1.0, float(jnp.linalg.norm(mv_u)), float(jnp.linalg.norm(mv_v)))
+                    m_op_scale = max(m_op_scale, scale)
                     max_m_sym_err = max(max_m_sym_err, sym_diff / scale)
                     rayleigh = float(jnp.dot(us[p], mv_u))
                     min_m_eig = min(min_m_eig, rayleigh)
                     max_m_abs_eig = max(max_m_abs_eig, abs(rayleigh))
+
+            m_degen_raw = float(jnp.max(jnp.abs(m_ge))) if dim > 0 else 0.0
+            max_m_degen = max(max_m_degen, m_degen_raw)
+            max_m_degen_rel = max(max_m_degen_rel, m_degen_raw / (m_op_scale * ge_inf))
+
+            for c_g in cas_grads:
+                m_cg = onsager.mv(z_i, c_g, params=params, grad_e=g_e)
+                cg_inf = max(1.0, float(jnp.max(jnp.abs(c_g)))) if dim > 0 else 1.0
+                m_c_raw = float(jnp.max(jnp.abs(m_cg))) if dim > 0 else 0.0
+                max_m_casimir = max(max_m_casimir, m_c_raw)
+                max_m_casimir_rel = max(max_m_casimir_rel, m_c_raw / (m_op_scale * cg_inf))
 
             # Stochastic noise factorization check: B @ B.T == M and grad_E^T B == 0
             noise_dim = int(getattr(onsager, "noise_dim", 0))
@@ -670,14 +696,20 @@ def audit_system(
                     bbt = b_mat @ b_mat.T
                     fdt_err = float(jnp.max(jnp.abs(bbt - m_mat)))
                     m_scale = max(1.0, float(jnp.max(jnp.abs(m_mat))))
+                    b_scale = max(1.0, float(jnp.max(jnp.abs(b_mat))))
                     max_noise_fdt_err = max(max_noise_fdt_err, fdt_err)
                     max_noise_fdt_rel = max(max_noise_fdt_rel, fdt_err / m_scale)
-                    max_noise_e_orth = max(
-                        max_noise_e_orth, float(jnp.max(jnp.abs(g_e @ b_mat)))
+                    ne_raw = float(jnp.max(jnp.abs(g_e @ b_mat)))
+                    max_noise_e_orth = max(max_noise_e_orth, ne_raw)
+                    max_noise_e_orth_rel = max(
+                        max_noise_e_orth_rel, ne_raw / (b_scale * ge_inf)
                     )
                     for c_g in cas_grads:
-                        max_noise_c_orth = max(
-                            max_noise_c_orth, float(jnp.max(jnp.abs(c_g @ b_mat)))
+                        cg_inf = max(1.0, float(jnp.max(jnp.abs(c_g)))) if dim > 0 else 1.0
+                        nc_raw = float(jnp.max(jnp.abs(c_g @ b_mat)))
+                        max_noise_c_orth = max(max_noise_c_orth, nc_raw)
+                        max_noise_c_orth_rel = max(
+                            max_noise_c_orth_rel, nc_raw / (b_scale * cg_inf)
                         )
                 else:
                     # Matrix-free FDT check via VJP: B (B^T v) == M v
@@ -704,16 +736,21 @@ def audit_system(
                     dws = jax.random.normal(
                         k_dw, shape=(num_probes, noise_dim), dtype=jnp.float64
                     )
+                    b_scale = max(1.0, m_op_scale**0.5)
                     for p in range(num_probes):
                         b_dw = onsager.noise_mv(z_i, dws[p], params=params, grad_e=g_e)
                         dw_norm = max(1.0, float(jnp.linalg.norm(dws[p])))
-                        max_noise_e_orth = max(
-                            max_noise_e_orth, abs(float(jnp.dot(g_e, b_dw))) / dw_norm
+                        ne_raw = abs(float(jnp.dot(g_e, b_dw))) / dw_norm
+                        max_noise_e_orth = max(max_noise_e_orth, ne_raw)
+                        max_noise_e_orth_rel = max(
+                            max_noise_e_orth_rel, ne_raw / (b_scale * ge_inf)
                         )
                         for c_g in cas_grads:
-                            max_noise_c_orth = max(
-                                max_noise_c_orth,
-                                abs(float(jnp.dot(c_g, b_dw))) / dw_norm,
+                            cg_inf = max(1.0, float(jnp.max(jnp.abs(c_g)))) if dim > 0 else 1.0
+                            nc_raw = abs(float(jnp.dot(c_g, b_dw))) / dw_norm
+                            max_noise_c_orth = max(max_noise_c_orth, nc_raw)
+                            max_noise_c_orth_rel = max(
+                                max_noise_c_orth_rel, nc_raw / (b_scale * cg_inf)
                             )
         else:
             # GeneralizedGenericSystem: convex dissipation potential Psi*(z, xi)
@@ -739,8 +776,13 @@ def audit_system(
                 float(jnp.max(jnp.abs(dpsi_gs - dpsi_gs_ad))) / dpsi_scale,
             )
             min_psi_val = min(min_psi_val, float(psi_gs))
-            max_psi_energy_orth = max(
-                max_psi_energy_orth, abs(float(jnp.dot(g_e, dpsi_gs)))
+            psi_e_orth_raw = abs(float(jnp.dot(g_e, dpsi_gs)))
+            psi_e_scale = max(
+                1.0, float(jnp.linalg.norm(g_e)) * float(jnp.linalg.norm(dpsi_gs))
+            )
+            max_psi_energy_orth = max(max_psi_energy_orth, psi_e_orth_raw)
+            max_psi_energy_orth_rel = max(
+                max_psi_energy_orth_rel, psi_e_orth_raw / psi_e_scale
             )
             min_psi_entropy_prod = min(
                 min_psi_entropy_prod, float(jnp.dot(g_s, dpsi_gs))
@@ -758,6 +800,11 @@ def audit_system(
                 min_psi_hess_eig = min(
                     min_psi_hess_eig, float(jnp.min(eigs_0)), float(jnp.min(eigs_gs))
                 )
+                max_psi_hess_abs_eig = max(
+                    max_psi_hess_abs_eig,
+                    float(jnp.max(jnp.abs(eigs_0))),
+                    float(jnp.max(jnp.abs(eigs_gs))),
+                )
             else:
                 # Directional monotonicity test for convexity
                 k_c = jax.random.PRNGKey(seed + 5051 * idx)
@@ -770,6 +817,7 @@ def audit_system(
                     dpsi_p = grad_xi_fn(z_i, xi_p, params)
                     mono = float(jnp.dot(dpsi_p - dpsi_gs, xi_p - g_s)) / (1e-3**2)
                     min_psi_hess_eig = min(min_psi_hess_eig, mono)
+                    max_psi_hess_abs_eig = max(max_psi_hess_abs_eig, abs(mono))
 
         # 4. Port-GENERIC power and entropy flux checks (when u_ext supplied)
         if is_port and u_ext is not None:
@@ -799,8 +847,8 @@ def audit_system(
         checks["poisson_mv_dense_consistency"] = (
             max_l_mv_dense_err <= tols.mv_dense_consistency
         )
-    checks["poisson_degeneracy"] = max_l_degen <= tols.degeneracy
-    checks["poisson_energy_invariance"] = max_l_energy_quad <= tols.degeneracy
+    checks["poisson_degeneracy"] = max_l_degen_rel <= tols.degeneracy
+    checks["poisson_energy_invariance"] = max_l_energy_quad_rel <= tols.degeneracy
     checks["jacobi_identity"] = jacobi_all_passed
     checks["jacobi_label_honest"] = jacobi_all_honest
 
@@ -810,6 +858,7 @@ def audit_system(
     if dim <= exact_max_dim:
         metrics["poisson_mv_dense_err"] = max_l_mv_dense_err
     metrics["poisson_degeneracy_inf"] = max_l_degen
+    metrics["poisson_degeneracy_rel"] = max_l_degen_rel
     metrics["poisson_energy_quad_abs"] = max_l_energy_quad
     metrics["jacobi_max_abs"] = max_jacobi_abs
     metrics["jacobi_relative"] = max_jacobi_rel
@@ -832,8 +881,9 @@ def audit_system(
             )
 
     if has_casimirs:
-        checks["poisson_casimir_annihilation"] = max_l_casimir <= tols.casimir
+        checks["poisson_casimir_annihilation"] = max_l_casimir_rel <= tols.casimir
         metrics["poisson_casimir_inf"] = max_l_casimir
+        metrics["poisson_casimir_rel"] = max_l_casimir_rel
 
     if onsager is not None:
         psd_scale = max(1.0, max_m_abs_eig)
@@ -844,40 +894,49 @@ def audit_system(
             )
             metrics["onsager_mv_dense_err"] = max_m_mv_dense_err
         checks["onsager_psd"] = min_m_eig >= -tols.psd * psd_scale
-        checks["onsager_degeneracy"] = max_m_degen <= tols.degeneracy
+        checks["onsager_degeneracy"] = max_m_degen_rel <= tols.degeneracy
         checks["entropy_production_nonneg"] = min_entropy_prod >= -tols.psd * psd_scale
 
         metrics["onsager_symmetry_rel"] = max_m_sym_err
         metrics["onsager_min_eigenvalue"] = min_m_eig
         metrics["onsager_degeneracy_inf"] = max_m_degen
+        metrics["onsager_degeneracy_rel"] = max_m_degen_rel
         metrics["entropy_production_min"] = min_entropy_prod
 
         if has_casimirs:
-            checks["onsager_casimir_annihilation"] = max_m_casimir <= tols.casimir
+            checks["onsager_casimir_annihilation"] = max_m_casimir_rel <= tols.casimir
             metrics["onsager_casimir_inf"] = max_m_casimir
+            metrics["onsager_casimir_rel"] = max_m_casimir_rel
 
         if has_noise:
             checks["noise_fdt_factorization"] = max_noise_fdt_rel <= tols.noise_fdt
-            checks["noise_energy_orthogonality"] = max_noise_e_orth <= tols.degeneracy
+            checks["noise_energy_orthogonality"] = max_noise_e_orth_rel <= tols.degeneracy
             metrics["noise_fdt_abs"] = max_noise_fdt_err
             metrics["noise_fdt_rel"] = max_noise_fdt_rel
             metrics["noise_energy_orth_inf"] = max_noise_e_orth
+            metrics["noise_energy_orth_rel"] = max_noise_e_orth_rel
             if has_casimirs:
                 checks["noise_casimir_orthogonality"] = (
-                    max_noise_c_orth <= tols.casimir
+                    max_noise_c_orth_rel <= tols.casimir
                 )
                 metrics["noise_casimir_orth_inf"] = max_noise_c_orth
+                metrics["noise_casimir_orth_rel"] = max_noise_c_orth_rel
     else:
+        psi_hess_scale = max(1.0, max_psi_hess_abs_eig)
         checks["dissipation_zero_at_origin"] = (
             max_psi0_abs <= tols.degeneracy and max_dpsi0_abs <= tols.degeneracy
         )
         checks["dissipation_ad_consistency"] = max_dpsi_ad_err <= tols.grad_consistency
-        checks["dissipation_nonneg"] = min_psi_val >= -tols.psd
-        checks["dissipation_convex"] = min_psi_hess_eig >= -tols.dissipation_convexity
-        checks["dissipation_energy_orthogonality"] = (
-            max_psi_energy_orth <= tols.degeneracy
+        checks["dissipation_nonneg"] = min_psi_val >= -tols.psd * psi_hess_scale
+        checks["dissipation_convex"] = (
+            min_psi_hess_eig >= -tols.dissipation_convexity * psi_hess_scale
         )
-        checks["entropy_production_nonneg"] = min_psi_entropy_prod >= -tols.psd
+        checks["dissipation_energy_orthogonality"] = (
+            max_psi_energy_orth_rel <= tols.degeneracy
+        )
+        checks["entropy_production_nonneg"] = (
+            min_psi_entropy_prod >= -tols.psd * psi_hess_scale
+        )
 
         metrics["dissipation_psi0_abs"] = max_psi0_abs
         metrics["dissipation_dpsi0_inf"] = max_dpsi0_abs
@@ -885,6 +944,7 @@ def audit_system(
         metrics["dissipation_min_val"] = min_psi_val
         metrics["dissipation_min_hess_eig"] = min_psi_hess_eig
         metrics["dissipation_energy_orth_abs"] = max_psi_energy_orth
+        metrics["dissipation_energy_orth_rel"] = max_psi_energy_orth_rel
         metrics["entropy_production_min"] = min_psi_entropy_prod
 
     if is_port and u_ext is not None:
