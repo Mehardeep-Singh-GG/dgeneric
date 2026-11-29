@@ -3,7 +3,7 @@
 **One-liner:** Differentiable, thermodynamically & geometrically certified Port-GENERIC, Discrete Exterior Calculus (DEC), nonlinear chemical kinetics, and discrete-FDT fluctuating hydrodynamics in Python/JAX (`float64` strictly enforced).
 
 ## Active State
-- **Current Phase:** Wave 1 (Phase 1 Core + Phase 3A Chem Leaves + Phase 4A DEC Complex + Adversarial Auditor)
+- **Current Phase:** Wave 2 (Phase 2 Integrators/AD + Phase 3B Chem Kinetics/Electrochem; `dec-physics` queued for Wave 3 after Phase 2)
 - **Live Tracker:** Always read [docs/context/STATUS.md](docs/context/STATUS.md) after any context compaction.
 
 ## The Five Non-Negotiable Laws
