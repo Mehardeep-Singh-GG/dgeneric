@@ -1,0 +1,49 @@
+{
+  "checks": {
+    "adiabatic_audit_passed": true,
+    "keq_equilibrium_match": true,
+    "rhs_10dec_generic": true,
+    "rhs_10dec_mielke": true,
+    "rk4_violates_positivity": true,
+    "stiff_positivity_preserved": true
+  },
+  "dgeneric_version": "0.1.0",
+  "git_dirty": true,
+  "git_sha": "8edc7a4c9a0d9121c49ce97d17811f800cf01838",
+  "hardware": {
+    "cpu_count": 10,
+    "jax_backend": "cpu",
+    "jax_devices": [
+      "cpu:cpu"
+    ],
+    "machine": "arm64",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "processor": "arm",
+    "system": "Darwin"
+  },
+  "jax_version": "0.12.1",
+  "jax_x64_enabled": true,
+  "metadata": {},
+  "name": "bench_06_adiabatic_stiff_chemistry",
+  "passed": true,
+  "python_version": "3.12.15",
+  "raw_residuals": {
+    "adiabatic_energy_rel": 0.0,
+    "adiabatic_min_c": 0.02,
+    "keq_consistency_err": 3.721567948377492e-14,
+    "rhs_rel_err_10dec_generic": 5.114244004024888e-16,
+    "rhs_rel_err_10dec_mielke": 1.5342732012074664e-15,
+    "stiff_min_c": 1.96748564571892e-12
+  },
+  "schema_version": "dgeneric.certificate.v1",
+  "seeds": [
+    0
+  ],
+  "sha256_digest": "bd3f6f77e9e66a6e1c9c60f145a0f594e41c626f222525415a8afb927641f2a0",
+  "timestamp_utc": "2026-11-29T19:24:20.182801Z",
+  "tolerances": {
+    "energy_balance": 1e-13,
+    "keq": 1e-12,
+    "rhs_match": 1e-14
+  }
+}

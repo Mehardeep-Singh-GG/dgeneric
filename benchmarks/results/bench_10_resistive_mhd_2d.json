@@ -1,0 +1,43 @@
+{
+  "checks": {
+    "div_b_lt_1e15": true,
+    "mhd_dg_audit": true,
+    "mhd_dg_beats_rk4": true
+  },
+  "dgeneric_version": "0.1.0",
+  "git_dirty": true,
+  "git_sha": "8edc7a4c9a0d9121c49ce97d17811f800cf01838",
+  "hardware": {
+    "cpu_count": 10,
+    "jax_backend": "cpu",
+    "jax_devices": [
+      "cpu:cpu"
+    ],
+    "machine": "arm64",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "processor": "arm",
+    "system": "Darwin"
+  },
+  "jax_version": "0.12.1",
+  "jax_x64_enabled": true,
+  "metadata": {},
+  "name": "bench_10_resistive_mhd_2d",
+  "passed": true,
+  "python_version": "3.12.15",
+  "raw_residuals": {
+    "mhd_delta_s_min_rel": 0.003374834057034093,
+    "mhd_dg_energy_rel": 4.0602442043434295e-16,
+    "mhd_div_b_inf": 2.7755575615628914e-16,
+    "mhd_rk4_energy_rel": 0.00015302563665946827
+  },
+  "schema_version": "dgeneric.certificate.v1",
+  "seeds": [
+    0
+  ],
+  "sha256_digest": "696588ee0b0cac2b9e47897d18abd625c6e1d57d34c6258aab75d15d360af0ac",
+  "timestamp_utc": "2026-11-29T19:25:38.552281Z",
+  "tolerances": {
+    "div_b": 1e-15,
+    "energy_balance": 1e-13
+  }
+}
