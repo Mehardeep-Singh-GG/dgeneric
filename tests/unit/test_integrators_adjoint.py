@@ -380,3 +380,51 @@ def test_o1_memory_invariance_wrt_max_newton_iters() -> None:
         jax.grad(lambda zz: jnp.sum(integ_500.integrate(sys, zz, ts, params=params).zs[-1] ** 2))
     )(z0)
     assert len(jaxpr_10.eqns) == len(jaxpr_500.eqns)
+
+
+def test_ift_adjoint_through_ledger_sigma_int_port_power_and_entropy_flux() -> None:
+    """Verify exact IFT gradients wrt z0 and params on ledger.{sigma_int,port_power,port_entropy_flux}."""
+    base = _make_parametric_thermo_oscillator()
+    open_sys = PortGenericSystem(
+        base=base,
+        port_operator_fn=lambda _z, u, p, ge, _gs: jnp.stack(
+            [as_f64(0.0), p["k"] * u[0], u[1] / ge[2]]
+        ),
+        port_power_fn=lambda z, u, p: base.potentials.grad_energy(z, p)[1] * p["k"] * u[0] + u[1],
+        port_entropy_flux_fn=lambda z, u, p: u[1] / base.potentials.grad_energy(z, p)[2],
+    )
+    z0 = as_f64([0.8, -0.6, 0.3])
+    params = {"k": as_f64(1.5), "anharm": as_f64(0.3), "gamma": as_f64(0.5)}
+    ts = jnp.linspace(0.0, 0.8, 5, dtype=jnp.float64)
+
+    def u_fn(t: jax.Array) -> jax.Array:
+        return jnp.stack([0.7 * jnp.cos(t), 0.25 + 0.1 * jnp.sin(t)])
+
+    for integ in (
+        DiscreteGradientIntegrator(),
+        DiscreteGradientIntegrator(max_newton_iters=4, max_substeps=4),
+        ReversibleIrreversibleSplitting(),
+        PositivityLogIntegrator(),
+    ):
+
+        def ledger_loss(
+            zz: jax.Array, pp: dict[str, jax.Array], _in: object = integ
+        ) -> jax.Array:
+            tr = _in.integrate(open_sys, zz, ts, params=pp, u_ext_fn=u_fn)  # type: ignore[attr-defined]
+            return (
+                1.3 * jnp.sum(tr.ledger.sigma_int)
+                + 0.7 * jnp.sum(tr.ledger.port_power**2)
+                - 0.4 * jnp.sum(tr.ledger.port_entropy_flux)
+                + 0.2 * jnp.sum(tr.zs[-1] ** 2)
+            )
+
+        gz_ad, gp_ad = jax.grad(ledger_loss, argnums=(0, 1))(z0, params)
+        gz_fd = _fourth_order_central_fd_vec(lambda zz, fn=ledger_loss: fn(zz, params), z0)
+        pv = jnp.stack([params["k"], params["anharm"], params["gamma"]])
+        gp_v = jnp.stack([gp_ad["k"], gp_ad["anharm"], gp_ad["gamma"]])
+        gp_fd = _fourth_order_central_fd_vec(
+            lambda v, fn=ledger_loss: fn(z0, {"k": v[0], "anharm": v[1], "gamma": v[2]}),
+            pv,
+        )
+        assert float(jnp.linalg.norm(gz_ad - gz_fd) / jnp.linalg.norm(gz_fd)) < 1e-10
+        assert float(jnp.linalg.norm(gp_v - gp_fd) / jnp.linalg.norm(gp_fd)) < 1e-10

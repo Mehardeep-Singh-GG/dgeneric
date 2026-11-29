@@ -624,11 +624,29 @@ def solve_adaptive_macro_step_ift(
     ) -> tuple[Array, Array, Array, PyTree, PyTree]:
         w_buf, z_buf, m_fin, t0_in, dt_in, dyn_th, ni_arrs = saved
         v_z_end = jnp.asarray(cotangents[0], dtype=jnp.float64)
+        v_sig_mean = jnp.asarray(cotangents[3], dtype=jnp.float64)
+        v_pwr_mean = jnp.asarray(cotangents[4], dtype=jnp.float64)
+        v_phi_mean = jnp.asarray(cotangents[5], dtype=jnp.float64)
         m_f64 = jnp.asarray(m_fin, dtype=jnp.float64)
         dt_sub = dt_in / m_f64
+        v_rates_sub = (
+            v_sig_mean / m_f64,
+            v_pwr_mean / m_f64,
+            v_phi_mean / m_f64,
+        )
 
         zero_t = jnp.asarray(0.0, dtype=jnp.float64)
         zero_dyn = jax.tree_util.tree_map(jnp.zeros_like, dyn_th)
+
+        def _eval_rates(
+            w_k: Array,
+            z_k: Array,
+            t_mid_k: Array,
+            dts: Array,
+            dth: PyTree,
+        ) -> tuple[Array, Array, Array]:
+            th, _pm = _unpack(dth, ni_arrs)
+            return substep_rates_fn(w_k, z_k, t_mid_k, dts, th)
 
         def _rev_body(
             r_idx: int,
@@ -651,8 +669,21 @@ def solve_adaptive_macro_step_ift(
                     w_k,
                     dyn_th,
                 )
-                gz_direct, gw_k, gth_direct = vjp_apply(v_z_kp1)
-                gw_k = jnp.asarray(gw_k, dtype=jnp.float64)
+                gz_direct, gw_apply, gth_direct = vjp_apply(v_z_kp1)
+
+                _, vjp_rates = jax.vjp(
+                    _eval_rates,
+                    w_k,
+                    z_k,
+                    t_mid_k,
+                    dt_sub,
+                    dyn_th,
+                )
+                gw_rates, gz_rates, gtm_rates, gdts_rates, gth_rates = vjp_rates(
+                    v_rates_sub
+                )
+
+                gw_k = jnp.asarray(gw_apply + gw_rates, dtype=jnp.float64)
 
                 _, vjp_w = jax.vjp(
                     lambda ww: _eval_F(ww, z_k, t_mid_k, dt_sub, dyn_th, ni_arrs),
@@ -690,13 +721,17 @@ def solve_adaptive_macro_step_ift(
                 )
                 df_dzk, df_dtm, df_ddts, df_ddth = vjp_inputs(lam)
 
-                v_z_k = jnp.asarray(gz_direct - df_dzk, dtype=jnp.float64)
-                g_t0_next = g_t0_acc - df_dtm
-                g_dt_next = g_dt_acc + (-(k_f64 + 0.5) * df_dtm - df_ddts) / m_f64
+                g_tm_tot = gtm_rates - df_dtm
+                g_dts_tot = gdts_rates - df_ddts
+
+                v_z_k = jnp.asarray(gz_direct + gz_rates - df_dzk, dtype=jnp.float64)
+                g_t0_next = g_t0_acc + g_tm_tot
+                g_dt_next = g_dt_acc + ((k_f64 + 0.5) * g_tm_tot + g_dts_tot) / m_f64
                 g_th_next = jax.tree_util.tree_map(
-                    lambda acc, gd, d: acc + gd - d,
+                    lambda acc, gd, gr, d: acc + gd + gr - d,
                     g_th_acc,
                     gth_direct,
+                    gth_rates,
                     df_ddth,
                 )
                 return v_z_k, g_t0_next, g_dt_next, g_th_next

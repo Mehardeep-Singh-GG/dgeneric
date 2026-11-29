@@ -193,3 +193,42 @@ def test_positivity_log_integrator_generalized_mielke_and_open_port_and_validati
     # Reject non-positive initial condition on positive_mask
     with pytest.raises(ValueError, match="strict positivity"):
         integ.step(gen_sys, as_f64([0.0, 0.5, 0.1]), 0.1)
+
+
+def test_exprel_value_first_and_second_derivatives_smooth_across_switch() -> None:
+    """Verify _exprel value, d1, and d2 match 60-dps mpmath across 0 and switch boundaries."""
+    import mpmath as mp
+
+    from dgeneric.integrators.positivity import _exprel
+
+    mp.mp.dps = 60
+    d1_fn = jax.grad(_exprel)
+    d2_fn = jax.grad(d1_fn)
+    xs = [
+        0.0,
+        1e-14,
+        -1e-12,
+        1e-4 - 1e-11,
+        1e-4 + 1e-11,
+        0.08 - 1e-10,
+        0.08 + 1e-10,
+        0.25 - 1e-10,
+        0.25 + 1e-10,
+        -0.25 - 1e-10,
+        -0.25 + 1e-10,
+        1.5,
+        -3.0,
+    ]
+    for xv in xs:
+        xm = mp.mpf(str(xv))
+        if xm == 0:
+            v_ref, d1_ref, d2_ref = mp.mpf(1), mp.mpf("0.5"), mp.mpf(1) / 3
+        else:
+            f_mp = lambda t: (mp.exp(t) - 1) / t  # noqa: E731
+            v_ref = f_mp(xm)
+            d1_ref = mp.diff(f_mp, xm, 1)
+            d2_ref = mp.diff(f_mp, xm, 2)
+        xa = as_f64(xv)
+        assert abs(float(_exprel(xa)) - float(v_ref)) < 1e-15
+        assert abs(float(d1_fn(xa)) - float(d1_ref)) < 1e-15
+        assert abs(float(d2_fn(xa)) - float(d2_ref)) < 1e-14
