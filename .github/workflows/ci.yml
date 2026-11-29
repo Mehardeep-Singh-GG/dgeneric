@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - name: Install Python and dependencies
+        run: uv sync --dev
+      - name: Lint (ruff)
+        run: uv run ruff check src tests
+      - name: Typecheck (mypy --strict)
+        run: uv run mypy --strict src
+      - name: Test suite (float64)
+        run: uv run pytest

@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+title: "dGENERIC: Differentiable, Thermodynamically and Geometrically Certified Multiphysics in JAX"
+message: "If you use dGENERIC in your research, please cite this software."
+type: software
+authors:
+  - name: "dGENERIC Contributors"
+version: "0.1.0-dev"
+license: MIT
+keywords:
+  - GENERIC
+  - metriplectic
+  - discrete exterior calculus
+  - fluctuating hydrodynamics
+  - structure-preserving integrators
+  - chemical kinetics
+  - JAX
