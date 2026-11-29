@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import math
 from collections.abc import Callable, Sequence
 from typing import Any, cast
 
@@ -148,8 +149,13 @@ class PortCoupling(eqx.Module):
         $c_{ab}^\\top [g_{E,a}; g_{E,b}] \\equiv 0$ identically and $\\dot{S} = \\kappa (c_{ab}^\\top \\nabla S)^2 \\ge 0$.
         """
         enable_float64()
-        if conductance < 0.0:
-            raise ValueError(f"conductance must be >= 0, got {conductance}.")
+        if (
+            isinstance(conductance, bool)
+            or not isinstance(conductance, (int, float))
+            or not math.isfinite(conductance)
+            or conductance < 0.0
+        ):
+            raise ValueError(f"conductance must be a finite non-negative float, got {conductance!r}.")
         da = as_f64(assert_float64(dir_a, name="dir_a"))
         db = as_f64(assert_float64(dir_b, name="dir_b"))
         if da.ndim != 1 or db.ndim != 1:

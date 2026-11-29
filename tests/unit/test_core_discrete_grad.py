@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import jax
 import jax.numpy as jnp
+import mpmath as mp
+import numpy as np
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -148,6 +150,10 @@ def test_itoh_abe_mixed_zero_and_tiny_coordinates() -> None:
     assert not bool(jnp.any(jnp.isnan(jac)))
 
 
+_GONZ_JIT = jax.jit(lambda x, y: GonzalezDiscreteGradient()(_nonpoly_potential, x, y))
+_IA_JIT = jax.jit(lambda x, y: ItohAbeDiscreteGradient()(_nonpoly_potential, x, y))
+
+
 @given(
     z_list=st.lists(
         st.floats(min_value=-2.0, max_value=2.0, allow_nan=False, allow_infinity=False),
@@ -172,8 +178,72 @@ def test_property_gonzalez_and_itoh_abe_conservation(
     z_next = z + dz
     df = _nonpoly_potential(z_next) - _nonpoly_potential(z)
 
-    g_gonz = GonzalezDiscreteGradient()(_nonpoly_potential, z, z_next)
-    g_ia = ItohAbeDiscreteGradient()(_nonpoly_potential, z, z_next)
+    g_gonz = _GONZ_JIT(z, z_next)
+    g_ia = _IA_JIT(z, z_next)
 
     assert float(jnp.abs(jnp.dot(g_gonz, dz) - df)) < 1e-14
     assert float(jnp.abs(jnp.dot(g_ia, dz) - df)) < 1e-14
+
+
+def test_switch_boundary_jacobians_vs_80_digit_mpmath_and_nan_guards() -> None:
+    mp.mp.dps = 80
+
+    def f_mp(z_m: list[mp.mpf]) -> mp.mpf:
+        return (
+            mp.mpf(10)
+            + sum(mp.sin(x) + mp.mpf("0.5") * x**2 + mp.mpf("0.1") * x**4 for x in z_m)
+            + mp.mpf("0.3") * z_m[0] * z_m[1] * mp.cos(z_m[2])
+        )
+
+    def g_mp(z_m: list[mp.mpf]) -> list[mp.mpf]:
+        return [
+            mp.cos(z_m[0]) + z_m[0] + mp.mpf("0.4") * z_m[0] ** 3 + mp.mpf("0.3") * z_m[1] * mp.cos(z_m[2]),
+            mp.cos(z_m[1]) + z_m[1] + mp.mpf("0.4") * z_m[1] ** 3 + mp.mpf("0.3") * z_m[0] * mp.cos(z_m[2]),
+            mp.cos(z_m[2]) + z_m[2] + mp.mpf("0.4") * z_m[2] ** 3 - mp.mpf("0.3") * z_m[0] * z_m[1] * mp.sin(z_m[2]),
+        ]
+
+    def gonzalez_mp(z_m: list[mp.mpf], zn_m: list[mp.mpf]) -> list[mp.mpf]:
+        dz_m = [zn_m[i] - z_m[i] for i in range(3)]
+        zmid = [(z_m[i] + zn_m[i]) / 2 for i in range(3)]
+        gm = g_mp(zmid)
+        n2 = sum(d * d for d in dz_m)
+        if n2 == 0:
+            return gm
+        diff = f_mp(zn_m) - f_mp(z_m) - sum(gm[i] * dz_m[i] for i in range(3))
+        return [gm[i] + (diff / n2) * dz_m[i] for i in range(3)]
+
+    dg = GonzalezDiscreteGradient()
+    z = as_f64([1.2, -0.7, 0.5])
+    d_raw = as_f64([0.6, -0.8, 0.25])
+    d_unit = d_raw / jnp.linalg.norm(d_raw)
+
+    for eps in (0.0, 1e-12 - 1e-16, 1e-12 + 1e-16, 1e-4, 0.12 - 1e-9, 0.12 + 1e-9):
+        zn = z + eps * d_unit
+        val_j = jax.jit(lambda x, y: dg(_nonpoly_potential, x, y))(z, zn)
+        jac_j = jax.jit(jax.jacfwd(lambda y: dg(_nonpoly_potential, z, y)))(zn)
+
+        z_m = [mp.mpf(repr(float(v))) for v in z]
+        zn_m = [mp.mpf(repr(float(v))) for v in zn]
+        val_ref = np.array([float(v) for v in gonzalez_mp(z_m, zn_m)])
+        h = mp.mpf("1e-30")
+        jac_cols = []
+        for col in range(3):
+            zp = list(zn_m)
+            zn_neg = list(zn_m)
+            zp[col] += h
+            zn_neg[col] -= h
+            gp = gonzalez_mp(z_m, zp)
+            gn = gonzalez_mp(z_m, zn_neg)
+            jac_cols.append([float((gp[row] - gn[row]) / (2 * h)) for row in range(3)])
+        jac_ref = np.array(jac_cols).T
+
+        assert float(np.max(np.abs(np.asarray(val_j) - val_ref))) < 1e-14
+        assert float(np.max(np.abs(np.asarray(jac_j) - jac_ref))) < 2e-13
+
+    for bad_tol in (float("nan"), float("inf"), -1e-5, True):
+        with pytest.raises(ValueError, match="tol"):
+            GonzalezDiscreteGradient(tol=bad_tol)  # type: ignore[arg-type]
+        with pytest.raises(ValueError, match="tol"):
+            ItohAbeDiscreteGradient(tol=bad_tol)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="num_quad"):
+        AVFDiscreteGradient(num_quad=True)  # type: ignore[arg-type]

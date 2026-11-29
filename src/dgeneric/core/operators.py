@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
@@ -237,6 +238,8 @@ class LiePoissonOperator(eqx.Module):
     def so3(cls, sign: float = -1.0) -> LiePoissonOperator:
         """Canonical $\\mathfrak{so}(3)^*$ rigid-body Lie--Poisson operator ($L(m)v = m \\times v$ for ``sign=-1``)."""
         enable_float64()
+        if isinstance(sign, bool) or not isinstance(sign, (int, float)) or not math.isfinite(sign):
+            raise ValueError(f"sign must be a finite float, got {sign!r}.")
         eps = jnp.zeros((3, 3, 3), dtype=jnp.float64)
         eps = eps.at[0, 1, 2].set(1.0)
         eps = eps.at[1, 2, 0].set(1.0)
@@ -259,6 +262,13 @@ class SkewProjectionPoissonOperator(eqx.Module):
     is_canonical_jacobi: bool = eqx.field(default=False, static=True)
     casimir_grad_fns: tuple[GradFn, ...] = eqx.field(default=(), converter=_wrap_grad_tuple)
     tol: float = eqx.field(default=1e-30, static=True)
+
+    def __check_init__(self) -> None:
+        enable_float64()
+        if isinstance(self.tol, bool) or not isinstance(self.tol, (int, float)) or not math.isfinite(self.tol) or self.tol < 0.0:
+            raise ValueError(
+                f"SkewProjectionPoissonOperator.tol must be a finite non-negative float, got {self.tol!r}."
+            )
 
     def _null_basis(
         self,
@@ -509,8 +519,8 @@ class FourBracketOnsager(eqx.Module):
 
     def __check_init__(self) -> None:
         enable_float64()
-        if self.tol < 0.0:
-            raise ValueError(f"FourBracketOnsager.tol must be non-negative, got {self.tol}.")
+        if isinstance(self.tol, bool) or not isinstance(self.tol, (int, float)) or not math.isfinite(self.tol) or self.tol < 0.0:
+            raise ValueError(f"FourBracketOnsager.tol must be a finite non-negative float, got {self.tol!r}.")
         if not isinstance(self.noise_dim, int) or isinstance(self.noise_dim, bool) or self.noise_dim < 0:
             raise ValueError(f"FourBracketOnsager.noise_dim must be >= 0, got {self.noise_dim!r}.")
 

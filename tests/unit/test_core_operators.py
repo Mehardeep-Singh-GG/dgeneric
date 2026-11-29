@@ -293,7 +293,11 @@ def test_property_four_bracket_laws(
     mv_v = op.mv(z, v, grad_e=ge)
     m_mat = op.dense(z, grad_e=ge)
 
-    assert float(jnp.max(jnp.abs(mv_ge))) < 1e-13
-    assert float(jnp.dot(v, mv_v)) >= -1e-14
+    m_scale = max(1.0, float(jnp.max(jnp.abs(m_mat))))
+    ge_scale = max(1.0, float(jnp.max(jnp.abs(ge))))
+    v_scale2 = max(1.0, float(jnp.dot(v, v)))
+
+    assert float(jnp.max(jnp.abs(mv_ge))) < 1e-14 * m_scale * ge_scale
+    assert float(jnp.dot(v, mv_v)) >= -1e-15 * m_scale * v_scale2
     b_eff = jax.vmap(lambda e_r: op.noise_mv(z, e_r, grad_e=ge), out_axes=1)(jnp.eye(4))
-    assert float(jnp.max(jnp.abs(b_eff @ b_eff.T - m_mat))) < 1e-13
+    assert float(jnp.max(jnp.abs(b_eff @ b_eff.T - m_mat))) < 1e-14 * m_scale

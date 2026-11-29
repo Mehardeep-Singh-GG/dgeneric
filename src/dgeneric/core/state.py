@@ -88,6 +88,8 @@ class StateSpace(eqx.Module):
                     f"StateSpace.example_tree leaf[{idx}] must be a float64 JAX Array, "
                     f"got {type(leaf)!r} with dtype {getattr(leaf, 'dtype', None)!r}."
                 )
+            if not isinstance(leaf, jax.core.Tracer) and not bool(jnp.all(jnp.isfinite(leaf))):
+                raise ValueError(f"StateSpace.example_tree leaf[{idx}] contains NaN or Inf.")
             total_size += int(leaf.size)
 
         if total_size != self.dim:
