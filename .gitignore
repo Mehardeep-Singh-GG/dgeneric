@@ -11,4 +11,5 @@ build/
 *.egg-info/
 .DS_Store
 benchmarks/raw_tmp/
+.worktrees/
 *.tmp
