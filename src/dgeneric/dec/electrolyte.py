@@ -752,6 +752,10 @@ class PNPElectrolyteCell(eqx.Module):
         enable_float64()
         if dec.ndim not in (1, 2):
             raise ValueError(f"PNPElectrolyteCell supports 1D or 2D, got ndim={dec.ndim}.")
+        if dec.bc not in ("periodic", "reflective"):
+            raise ValueError(
+                f"PNPElectrolyteCell requires bc in ('periodic', 'reflective'); got {dec.bc!r}."
+            )
         if (left_electrode is None) != (right_electrode is None):
             raise ValueError(
                 "Provide either both left_electrode and right_electrode (full cell) or neither (bulk PNP)."
@@ -791,6 +795,17 @@ class PNPElectrolyteCell(eqx.Module):
                 or abs(right_electrode.faraday - f_val) > 1e-12 * max(f_val, 1.0)
             ):
                 raise ValueError("Electrode faraday constant must match PNPElectrolyteCell faraday.")
+            for side_name, elec in (
+                ("left_electrode", left_electrode),
+                ("right_electrode", right_electrode),
+            ):
+                z_dot_nu = float(jnp.dot(z_arr, elec.stoich))
+                n_e = float(elec.n_electrons)
+                if abs(z_dot_nu + n_e) > 1e-12 * max(abs(n_e), 1.0):
+                    raise ValueError(
+                        f"{side_name} violates Faradaic charge balance: expected "
+                        f"sum(valences * stoich) == -n_electrons ({-n_e:g}), got {z_dot_nu:g}."
+                    )
 
         self.dec = dec
         self.thermo = thermo

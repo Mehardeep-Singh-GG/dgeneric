@@ -721,3 +721,39 @@ def test_dec_physics_differentiability_and_validation() -> None:
         spd_to_log_cholesky(jnp.array([[1.0, 2.0], [2.0, 1.0]], dtype=jnp.float64))
     with pytest.raises(ValueError, match="symmetric"):
         spd_to_log_cholesky(jnp.array([[2.0, 0.5], [0.1, 2.0]], dtype=jnp.float64))
+
+    # PNPElectrolyteCell adversarial guards: open BC rejection & Faradaic charge-balance check
+    th_p = IdealMixtureThermo(
+        u0=jnp.zeros(2, dtype=jnp.float64),
+        s0=jnp.ones(2, dtype=jnp.float64),
+        cv=jnp.full(2, 3.0, dtype=jnp.float64),
+        R=1.0,
+        T_ref=1.0,
+        cv_background=4.0,
+    )
+    with pytest.raises(ValueError, match="bc in"):
+        PNPElectrolyteCell(
+            StaggeredDECComplex((6,), (0.5,), bc="open"),
+            th_p,
+            valences=jnp.array([1.0, -1.0], dtype=jnp.float64),
+            diffusivities=jnp.array([0.2, 0.2], dtype=jnp.float64),
+            faraday=1.0,
+        )
+    dec_ref = StaggeredDECComplex((6,), (0.5,), bc="reflective")
+    for bad_val, bad_st in (
+        (jnp.array([1.0, -1.0], dtype=jnp.float64), jnp.array([1.0, -1.0], dtype=jnp.float64)),
+        (jnp.array([2.0, -1.0], dtype=jnp.float64), jnp.array([-1.0, 1.0], dtype=jnp.float64)),
+    ):
+        bad_elec = ButlerVolmerElectrode(
+            th_p, bad_st, exchange_current_density=0.2, area=1.0, n_electrons=1.0, faraday=1.0
+        )
+        with pytest.raises(ValueError, match="Faradaic charge balance"):
+            PNPElectrolyteCell(
+                dec_ref,
+                th_p,
+                valences=bad_val,
+                diffusivities=jnp.array([0.2, 0.2], dtype=jnp.float64),
+                faraday=1.0,
+                left_electrode=bad_elec,
+                right_electrode=bad_elec,
+            )
