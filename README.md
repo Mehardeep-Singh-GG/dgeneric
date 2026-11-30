@@ -3,6 +3,7 @@
 **Differentiable, Thermodynamically and Geometrically Certified Port-GENERIC, Discrete Exterior Calculus, Chemical Kinetics, and Fluctuating Hydrodynamics in Python / JAX.**
 
 [![CI](https://github.com/Mehardeep-Singh-GG/dgeneric/actions/workflows/ci.yml/badge.svg)](https://github.com/Mehardeep-Singh-GG/dgeneric/actions/workflows/ci.yml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24672349.svg)](https://doi.org/10.5281/zenodo.24672349)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
 [![Precision float64](https://img.shields.io/badge/precision-IEEE--754%20float64-green.svg)](src/dgeneric/precision.py)
 [![License: MIT](https://img.shields.io/badge/license-MIT-informational.svg)](LICENSE)
@@ -198,6 +199,7 @@ Machine-readable citation metadata is provided in [CITATION.cff](CITATION.cff). 
   author  = {Singh, Mehardeep},
   year    = {2026},
   version = {0.1.0},
+  doi     = {10.5281/zenodo.24672349},
   url     = {https://github.com/Mehardeep-Singh-GG/dgeneric}
 }
 ```

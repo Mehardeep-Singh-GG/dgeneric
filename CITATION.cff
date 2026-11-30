@@ -8,6 +8,7 @@ authors:
     affiliation: "Sri Chaitanya Educational Institutions, Chandigarh, India"
     orcid: "https://orcid.org/0009-0002-0044-0236"
 version: "0.1.0"
+doi: "10.5281/zenodo.24672349"
 date-released: "2026-11-30"
 license: MIT
 repository-code: "https://github.com/Mehardeep-Singh-GG/dgeneric"

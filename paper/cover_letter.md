@@ -3,7 +3,8 @@
 **Manuscript Title:** `dGENERIC`: Differentiable, Thermodynamically Certified Multiphysics and Fluctuating Hydrodynamics in JAX  
 **Section:** Chemical Physics Software  
 **Author:** Mehardeep Singh (Sri Chaitanya Educational Institutions, Chandigarh, India; ORCID: 0009-0002-0044-0236)  
-**Repository:** https://github.com/Mehardeep-Singh-GG/dgeneric
+**Repository:** https://github.com/Mehardeep-Singh-GG/dgeneric  
+**Zenodo Archive (v0.1.0):** https://doi.org/10.5281/zenodo.24672349
 
 ---
 
@@ -15,7 +16,7 @@ Current differentiable simulation and physics-informed machine-learning tools in
 
 `dGENERIC` resolves these issues by enforcing exact energy conservation (or open port power balance), entropy monotonicity, strict positivity of concentrations and densities, topological coboundary exactness ($d_1 d_0 \equiv 0$), and discrete Fluctuation–Dissipation Theorem balance by algebraic and geometric construction in IEEE-754 `float64`. Key software contributions relevant to chemical physics include: (i) automated Wegscheider–Lewis cycle verification, non-ideal regular-solution mixtures, Mielke $\cosh$ dissipation potentials, and Butler–Volmer electrochemistry; (ii) staggered DEC formulations of compressible Navier–Stokes, viscoelastic fluids, Nernst–Planck–Poisson cells, and divergence-free 2D resistive MHD; (iii) $O(1)$-memory Implicit Function Theorem (`jax.custom_vjp`) adjoints supporting dense LU and matrix-free GMRES; and (iv) coupled Mori–Zwanzig parameter identification paired with Gauss–Newton Fisher Information SVD identifiability diagnostics.
 
-Consistent with the *Chemical Physics Software* guidelines, `dGENERIC` (v0.1.0) is released under the permissive MIT license with a 359-test verification suite, five executed Jupyter tutorials, six runnable scripts, and single-command regeneration of all tables and figures from SHA-256-signed JSON certificates. This manuscript has not been published previously and is not under consideration elsewhere, and I have no conflicts of interest to disclose.
+Consistent with the *Chemical Physics Software* guidelines, `dGENERIC` (`v0.1.0`) is released under the permissive MIT license with a 359-test verification suite, five executed Jupyter tutorials, six runnable scripts, and single-command regeneration of all tables and figures from SHA-256-signed JSON certificates, and is permanently archived on Zenodo under DOI https://doi.org/10.5281/zenodo.24672349. This manuscript has not been published previously and is not under consideration elsewhere, and I have no conflicts of interest to disclose.
 
 ### Optional Suggested Referees (review before entering in Peer X-Press)
 - **Prof. Hans Christian Öttinger** (ETH Zürich) — GENERIC formalism and structure-preserving integrators
