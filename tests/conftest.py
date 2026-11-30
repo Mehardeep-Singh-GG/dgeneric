@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Generator
+import sys
 
 import pytest
 
@@ -32,17 +32,30 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     items[:] = [item for i, item in enumerate(ordered) if i % total == idx]
 
 
-@pytest.hookimpl(hookwrapper=True)
-def pytest_runtest_makereport(
-    item: pytest.Item, call: pytest.CallInfo[object]
-) -> Generator[None, pytest.TestReport, None]:
-    """Emit concise GitHub Actions error annotations on test failures."""
-    del call
-    outcome = yield
-    rep = outcome.get_result()
-    if os.environ.get("GITHUB_ACTIONS") == "true" and rep.when == "call" and rep.failed:
-        path_str, lineno, _ = item.location
+def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
+    """Emit concise uncaptured GitHub Actions annotations on test failures/errors."""
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    reports = [
+        *terminalreporter.stats.get("failed", []),
+        *terminalreporter.stats.get("error", []),
+    ]
+    out = sys.__stdout__ or sys.stdout
+    for rep in reports:
+        path_str, lineno, _ = rep.location
         line_num = (lineno + 1) if lineno is not None else 1
-        msg = str(rep.longreprtext).splitlines()[-1] if hasattr(rep, "longreprtext") else "failed"
-        safe_msg = f"{item.nodeid} - {msg}".replace("%", "%25").replace("\r", "").replace("\n", " ")
-        print(f"::error file={path_str},line={line_num}::{safe_msg[:300]}")
+        lines = [
+            ln.strip()
+            for ln in str(getattr(rep, "longreprtext", "")).splitlines()
+            if ln.strip()
+        ]
+        e_lines = [ln for ln in lines if ln.startswith("E ")]
+        tail = lines[-1] if lines else "failed"
+        detail = " | ".join([*e_lines[:4], tail]) if e_lines else tail
+        safe_msg = (
+            f"{rep.nodeid} | {detail}"
+            .replace("%", "%25")
+            .replace("\r", "")
+            .replace("\n", " ")
+        )
+        print(f"::error file={path_str},line={line_num}::{safe_msg[:600]}", file=out, flush=True)
