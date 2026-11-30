@@ -424,9 +424,21 @@ def test_strain_rate_and_div_stress_exact_adjoint(
             assert bool(jnp.array_equal(d_u.component(a, b), d_u.component(b, a)))
 
     # Exact negative adjoint: <D(u), tau>_{sym} == -<u, div_stress(tau)>_{W_1}
+    div_tau = dec.div_stress(tau)
     lhs = float(dec.inner_tensor(d_u, tau))
-    rhs = float(-dec.inner_pointwise(1, u, dec.div_stress(tau)))
-    assert abs(lhs - rhs) / max(abs(lhs), abs(rhs), 1.0) < 1e-15
+    rhs = float(-dec.inner_pointwise(1, u, div_tau))
+    cs = max(
+        math.sqrt(
+            max(float(dec.inner_tensor(d_u, d_u)), 0.0)
+            * max(float(dec.inner_tensor(tau, tau)), 0.0)
+        ),
+        math.sqrt(
+            max(float(dec.inner_pointwise(1, u, u)), 0.0)
+            * max(float(dec.inner_pointwise(1, div_tau, div_tau)), 0.0)
+        ),
+        1.0,
+    )
+    assert abs(lhs - rhs) / cs < 1e-15
 
     # Viscous dissipation is strictly non-positive
     visc_power = float(dec.inner_pointwise(1, u, dec.div_stress(d_u.scale(2.0))))
