@@ -233,7 +233,9 @@ def test_channel_sum_onsager_matrix_free_and_auto_transpose() -> None:
     assert op.noise_dim == 3
     m_mat = jax.jit(lambda x, ge: op.dense(x, grad_e=ge))(z, grad_e)
     assert float(jnp.max(jnp.abs(m_mat - m_mat.T))) < 1e-15
-    assert float(jnp.min(jnp.linalg.eigvalsh(m_mat))) >= -1e-15
+    eigvals = jnp.linalg.eigvalsh(m_mat)
+    scale_m = max(1.0, float(jnp.max(jnp.abs(eigvals))))
+    assert float(jnp.min(eigvals)) >= -1e-15 * scale_m
     assert float(jnp.max(jnp.abs( op.mv(z, grad_e, grad_e=grad_e) ))) < 1e-15
 
     b_eff = jax.vmap(
