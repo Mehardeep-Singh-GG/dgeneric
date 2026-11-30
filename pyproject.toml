@@ -10,7 +10,7 @@ readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
 authors = [
-  { name = "dGENERIC Contributors", email = "maintainers@dgeneric.local" },
+  { name = "dGENERIC Contributors" },
 ]
 keywords = ["GENERIC", "metriplectic", "thermodynamics", "DEC", "fluctuating-hydrodynamics", "jax"]
 classifiers = [
@@ -26,6 +26,7 @@ classifiers = [
 ]
 dependencies = [
   "jax>=0.4.30",
+  "jaxtyping>=0.2.24",
   "equinox>=0.11.4",
   "lineax>=0.0.5",
   "optimistix>=0.0.7",
@@ -34,6 +35,12 @@ dependencies = [
   "numpy>=1.26.0",
   "sympy>=1.13.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/Mehardeep-Singh-GG/dgeneric"
+Repository = "https://github.com/Mehardeep-Singh-GG/dgeneric"
+Issues = "https://github.com/Mehardeep-Singh-GG/dgeneric/issues"
+Documentation = "https://github.com/Mehardeep-Singh-GG/dgeneric#readme"
 
 [project.optional-dependencies]
 dev = [

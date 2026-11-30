@@ -1,11 +1,14 @@
 cff-version: 1.2.0
-title: "dGENERIC: Differentiable, Thermodynamically and Geometrically Certified Multiphysics in JAX"
-message: "If you use dGENERIC in your research, please cite this software."
+title: "dGENERIC: Differentiable, Thermodynamically and Geometrically Certified Multiphysics and Fluctuating Hydrodynamics in JAX"
+message: "If you use dGENERIC in your research, please cite this software using these metadata."
 type: software
 authors:
   - name: "dGENERIC Contributors"
-version: "0.1.0-dev"
+version: "0.1.0"
+date-released: "2026-11-30"
 license: MIT
+repository-code: "https://github.com/Mehardeep-Singh-GG/dgeneric"
+url: "https://github.com/Mehardeep-Singh-GG/dgeneric"
 keywords:
   - GENERIC
   - metriplectic
@@ -13,4 +16,5 @@ keywords:
   - fluctuating hydrodynamics
   - structure-preserving integrators
   - chemical kinetics
+  - Mori-Zwanzig
   - JAX
