@@ -14,3 +14,5 @@ benchmarks/raw_tmp/
 .worktrees/
 paper/*.pdf
 *.tmp
+.ipynb_checkpoints/
+

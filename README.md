@@ -11,6 +11,35 @@
 
 ---
 
+## When to Use (and Not Use) `dGENERIC`
+
+**Use `dGENERIC` when:**
+- **Standard ODE solvers drift or blow up over long runs** — e.g., closed energy slowly drifts or chemical concentrations turn negative at stiff/large time steps.
+- **You need microscopic thermal noise that respects equilibrium** — `dGENERIC` computes the $k_B \nabla \cdot M$ Itô divergence drift and energy-orthogonal noise automatically so your system actually reaches the right Gibbs–Boltzmann distribution.
+- **You are learning reduced physics models from data** — standard Neural ODEs extrapolate poorly past training horizons; `dGENERIC` guarantees learned models obey the First and Second Laws even $10\times$ beyond the training window, and checks whether your data can actually identify your parameters (`fisher_information_svd`).
+- **You need machine-checkable proof for a paper or reviewer** — `audit_system` and `audit_trajectory` independently verify conservation, positivity, and detailed balance and emit a SHA-256 JSON certificate.
+
+**Do *not* use `dGENERIC` for:**
+- Arbitrary curved CAD or adaptive unstructured 3D meshes (`dgeneric.dec` currently targets uniform staggered 1D/2D/3D Cartesian boxes).
+- Supersonic shock waves (fluid modules target smooth viscous/resistive regimes without Riemann shock limiters).
+- `float32` / `bfloat16` consumer-GPU acceleration (`dGENERIC` strictly requires `float64` CPU or `float64`-capable GPUs; Apple Silicon runs on `jax[cpu]` rather than `float32`-only `jax-metal`). See [LIMITATIONS.md](LIMITATIONS.md) for the full boundary list.
+
+---
+
+## Choose Your Workflow (Interactive Notebooks & Scripts)
+
+All tutorials below live in [`notebooks/`](notebooks/README.md) with **saved plots rendered right inside GitHub** and one-click Google Colab links:
+
+| What You Are Trying to Do | Use This Module | Interactive Notebook | Terminal Script |
+| :--- | :--- | :--- | :--- |
+| Simulate a physical system without energy drift, or couple open subsystems | `dgeneric.core`, `DiscreteGradientIntegrator` | [`01_first_simulation_and_audit.ipynb`](notebooks/01_first_simulation_and_audit.ipynb) ([Colab](https://colab.research.google.com/github/Mehardeep-Singh-GG/dgeneric/blob/main/notebooks/01_first_simulation_and_audit.ipynb)) | [`examples/01`](examples/01_quick_start.py), [`02`](examples/02_port_generic_and_composition.py) |
+| Model stiff chemical kinetics, non-ideal mixtures, or a battery/electrode interface | `dgeneric.chemistry`, `PositivityLogIntegrator` | [`02_chemistry_and_battery_cell.ipynb`](notebooks/02_chemistry_and_battery_cell.ipynb) ([Colab](https://colab.research.google.com/github/Mehardeep-Singh-GG/dgeneric/blob/main/notebooks/02_chemistry_and_battery_cell.ipynb)) | [`examples/03`](examples/03_nonlinear_chemistry_and_butler_volmer.py) |
+| Simulate compressible fluids or 2D resistive MHD with exact $\nabla \cdot \mathbf{B} = 0$ | `dgeneric.dec` (`CompressibleNavierStokes`, `ResistiveMHD2D`) | [`03_fluids_and_magnetic_plasma_2d.ipynb`](notebooks/03_fluids_and_magnetic_plasma_2d.ipynb) ([Colab](https://colab.research.google.com/github/Mehardeep-Singh-GG/dgeneric/blob/main/notebooks/03_fluids_and_magnetic_plasma_2d.ipynb)) | [`examples/04`](examples/04_compressible_navier_stokes_dec.py) |
+| Run fluctuating/noisy physics and check equilibrium or Jarzynski/Crooks work theorems | `DelongDonevImplicitMidpoint`, `StochasticRIS` | [`04_thermal_noise_and_work_theorems.ipynb`](notebooks/04_thermal_noise_and_work_theorems.ipynb) ([Colab](https://colab.research.google.com/github/Mehardeep-Singh-GG/dgeneric/blob/main/notebooks/04_thermal_noise_and_work_theorems.ipynb)) | [`examples/05`](examples/05_stochastic_generic_and_jarzynski.py) |
+| Fit a physics-locked reduced model to data & audit parameter identifiability | `dgeneric.inference` (`StructuredGenericModel`, `fisher_information_svd`) | [`05_learning_physics_from_data.ipynb`](notebooks/05_learning_physics_from_data.ipynb) ([Colab](https://colab.research.google.com/github/Mehardeep-Singh-GG/dgeneric/blob/main/notebooks/05_learning_physics_from_data.ipynb)) | [`examples/06`](examples/06_fluctuating_hydrodynamics_and_inference.py) |
+
+---
+
 ## Core Mathematical Principle
 
 Closed, generalized, open, and fluctuating systems in `dGENERIC` share a single certified operator intermediate representation (IR):
