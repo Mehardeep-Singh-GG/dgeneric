@@ -1,260 +1,311 @@
-\documentclass[11pt,twocolumn]{article}
+\documentclass[aip,jcp,reprint,amsmath,amssymb]{revtex4-2}
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
-\usepackage{amsmath,amssymb,amsfonts}
 \usepackage{graphicx}
-\usepackage{hyperref}
+\usepackage{dcolumn}
+\usepackage{bm}
+\usepackage{array}
 \usepackage{xcolor}
 \usepackage{listings}
-\usepackage[margin=0.75in]{geometry}
+\usepackage{hyperref}
 
 \lstset{
-  basicstyle=\ttfamily\footnotesize,
+  language=Python,
+  basicstyle=\ttfamily\scriptsize,
+  columns=fullflexible,
+  keepspaces=true,
   breaklines=true,
   frame=single,
-  backgroundcolor=\color{black!3},
+  rulecolor=\color{black!20},
+  backgroundcolor=\color{black!2},
   keywordstyle=\color{blue!60!black}\bfseries,
   commentstyle=\color{green!45!black}\itshape,
   stringstyle=\color{red!55!black}
 }
 
-% Auto-generated quantitative tables and metric macros from SHA-256-verified JSON certificates
+% Auto-generated quantitative tables and metric macros from SHA-256 JSON certificates
 \input{generated_tables}
-
-\title{\textbf{\texttt{dGENERIC}}: Differentiable, Thermodynamically and Geometrically Certified Multiphysics and Fluctuating Hydrodynamics in JAX}
-
-\author{
-  dGENERIC Contributors\\
-  \small\textit{Software Repository \& Reproducible Benchmark Suite (\texttt{git}: \dgGitSha, Python \dgPythonVer, JAX \dgJaxVer)}
-}
-
-\date{}
 
 \begin{document}
 
-\twocolumn[
-\begin{@twocolumnfalse}
-\maketitle
+\title{\texttt{dGENERIC}: Differentiable, Thermodynamically Certified Multiphysics and Fluctuating Hydrodynamics in JAX}
+
+\author{Mehardeep Singh}
+\homepage{https://orcid.org/0009-0002-0044-0236}
+% \email{your-corresponding-email@domain.com} % Add corresponding email before Peer X-Press upload
+\affiliation{Sri Chaitanya Educational Institutions, Chandigarh, India}
+
+\date{\today}
+
 \begin{abstract}
-We present \texttt{dGENERIC}, an open-source, strictly IEEE-754 \texttt{float64} Python/JAX library for differentiable, thermodynamically and geometrically certified simulation and parameter identification across closed, generalized, and open Port-GENERIC systems, staggered Discrete Exterior Calculus (DEC) continuum multiphysics, nonlinear chemical and electrochemical kinetics, and discrete-FDT fluctuating hydrodynamics. Unlike physics-informed neural networks or penalty-regularized surrogates, \texttt{dGENERIC} enforces the First Law (exact energy conservation or port power balance), the Second Law (exact entropy monotonicity $\Delta S_n \ge 0$ or internal entropy production $\Sigma_{\mathrm{int}} \ge 0$), Casimir invariants, Onsager reciprocity and positive semi-definiteness, strict positivity of concentrations and densities, and discrete Fluctuation--Dissipation Theorem (FDT) balance \emph{by algebraic and geometric construction}. Forward time integration combines structure-preserving discrete-gradient solvers, Shang--\"Ottinger splitting, positivity-preserving log-coordinate pullbacks, and Delong--Donev stochastic midpoint schemes with $O(1)$-memory Implicit Function Theorem (\texttt{jax.custom\_vjp}) adjoints supporting both dense LU and matrix-free GMRES. For inverse modeling, \texttt{dGENERIC} couples differentiable Mori--Zwanzig closures with Gauss--Newton Fisher Information Matrix (FIM) singular-value identifiability diagnostics and Cram\'er--Rao uncertainty quantification. Across all 15 certified benchmarks from \texttt{MATH\_SPEC.md}---spanning $SO(3)$ rigid bodies, non-ideal 10-decade chemical reaction networks, 2D Butler--Volmer electrochemistry, 2D/3D compressible Navier--Stokes and resistive MHD, non-equilibrium $k^{-4}$ giant fluctuations, Jarzynski--Crooks theorems, and $10\times$ out-of-distribution (OOD) thermodynamic system identification---all structural invariants hold to machine precision ($<10^{-13}$) with zero hand-tuned penalty terms.
+We present \texttt{dGENERIC}, an open-source, strictly IEEE-754 \texttt{float64} Python and JAX library for differentiable simulation and inverse parameter identification across closed, generalized, and open Port-GENERIC systems, staggered Discrete Exterior Calculus (DEC) continuum multiphysics, nonlinear chemical and electrochemical kinetics, and fluctuating hydrodynamics. Instead of approximating physical laws through soft penalty terms in a training objective, \texttt{dGENERIC} enforces exact energy conservation or port power balance, non-negative entropy production, Casimir invariants, Onsager reciprocity, strict positivity of concentrations and densities, and discrete Fluctuation--Dissipation Theorem (FDT) balance by algebraic and geometric construction. Forward integration combines discrete-gradient methods, Shang--\"Ottinger splitting, positivity-preserving logarithmic pullbacks, and Delong--Donev stochastic midpoint schemes with $O(1)$-memory Implicit Function Theorem (\texttt{jax.custom\_vjp}) adjoints backed by dense LU and matrix-free GMRES linear solvers. For inverse problems, differentiable Mori--Zwanzig closures with strictly concave input-convex entropies are paired with exact Gauss--Newton Fisher Information Matrix (FIM) singular-value diagnostics and Cram\'er--Rao bounds. Across 15 verification problems spanning rigid-body dissipation, 10-decade non-ideal chemical kinetics, 2D Butler--Volmer electrochemistry, compressible Navier--Stokes, 2D resistive magnetohydrodynamics, non-equilibrium giant fluctuations, Jarzynski--Crooks theorems, and $10\times$ out-of-distribution rollouts, structural invariants hold to machine precision ($<10^{-13}$).
 \end{abstract}
-\vspace{0.8em}
-\end{@twocolumnfalse}
-]
+
+\maketitle
 
 \section{Introduction}
 
-Data-driven modeling and differentiable simulation of chemical, fluid, and electrochemical systems face a fundamental structural tension: naive neural ordinary differential equations (Neural ODEs) and unconstrained time-steppers can fit short training windows accurately, yet routinely drift in energy, violate the Second Law of thermodynamics, lose species positivity, or violate the Fluctuation--Dissipation Theorem (FDT) under out-of-distribution (OOD) rollouts or coarse time steps \cite{ottinger2005beyond,mielke2011formulation,delong2014brownian}. Conversely, classical structure-preserving geometric integrators and Discrete Exterior Calculus (DEC) solvers \cite{gonzalez1996time,desbrun2005discrete} rarely expose exact reverse-mode sensitivities through implicit nonlinear solvers, chemical detailed-balance checks, and stochastic fluctuating hydrodynamics within a single composable software architecture.
+Differentiable simulation has widened the intersection between statistical mechanics, continuum transport, and data-driven coarse-graining. In chemical physics, however, combining machine-learning parameterizations or gradient-based optimization with non-equilibrium thermodynamics exposes two recurring difficulties. First, standard explicit integrators and unconstrained neural ordinary differential equations (Neural ODEs) \cite{chen2018neural} frequently drift in conserved invariants or produce negative entropy changes when evaluated outside short training windows or at coarse time steps \cite{ottinger2005beyond,gonzalez1996time}. Second, existing software tools rarely bridge deterministic geometric discretization, exact chemical detailed-balance checks, fluctuating hydrodynamics, and reverse-mode sensitivity analysis through a single composable representation.
 
-Following the \emph{Journal of Chemical Physics} Chemical Physics Software guidelines \cite{sherrill2021chemical}, \texttt{dGENERIC} bridges geometric thermodynamics, continuum multiphysics, stochastic statistical mechanics, and inverse statistical inference in a single typed, PyTree-differentiable Equinox/JAX framework. Its design rests on three pillars:
-\begin{enumerate}
-  \item \textbf{Algebraic Certification by Construction:} Thermodynamic degeneracies ($L\nabla S \equiv 0$, $M\nabla E \equiv 0$), Onsager symmetry and positive semi-definiteness ($M = B B^\top \succeq 0$), and topological coboundary exactness ($d_1 d_0 \equiv 0$, $d_2 d_1 \equiv 0$) are built into the operator intermediate representation (IR), never approximated via soft loss penalties.
-  \item \textbf{Certified IEEE-754 \texttt{float64} Differentiability:} Lower-precision downcasts (e.g.\ \texttt{float32} or \texttt{bfloat16}) are rejected immediately via \texttt{PrecisionError}. Exact step-level sensitivities through adaptive implicit Newton solves are computed with $O(1)$ tape memory in \texttt{max\_newton\_iters} using \texttt{jax.custom\_vjp} Implicit Function Theorem (IFT) adjoints.
-  \item \textbf{Tamper-Evident Verification \& Anti-Hoax Reporting:} An independent protocol-decoupled auditor (\texttt{dgeneric.verify}) checks every conservation, Jacobi, Fokker--Planck, structure-factor, and fluctuation theorem gate and emits SHA-256-signed JSON certificates. All quantitative tables and figures in this manuscript are programmatically generated from those verified certificates.
-\end{enumerate}
+Established simulation packages excel within focused regimes. Chemical kinetics toolkits such as Cantera \cite{goodwin2024cantera} provide validated gas-phase and electrochemical reaction mechanisms, while amrex-based fluctuating hydrodynamics codes \cite{donev2014low} scale structured low-Mach stochastic PDEs to large clusters; neither targets end-to-end reverse-mode differentiation through implicit structure-preserving steps. In the differentiable physics ecosystem, JAX-based frameworks such as \texttt{JAX, M.D.} \cite{schoenholz2021jax} and \texttt{Equinox} \cite{kidger2021equinox} facilitate hardware-accelerated particle dynamics and scientific neural networks, whereas recent thermodynamic neural architectures---including Structure-Preserving Neural Networks (SPNNs) \cite{hernandez2021structure}, OnsagerNet \cite{yu2021onsagernet}, and GENERIC Formalism Informed Neural Networks (GFINNs) \cite{zhang2022gfinns}---encode metriplectic structure for finite-dimensional ODEs. Missing from this landscape is an open-source JAX library that enforces algebraic GENERIC degeneracies and discrete de Rham topology across both forward PDE/chemistry solvers and stochastic fluctuating hydrodynamics, exposes $O(1)$-memory implicit adjoints, and audits learned parameters for structural unidentifiability.
 
-\section{Theoretical Framework}
+Following the Chemical Physics Software standards of \emph{The Journal of Chemical Physics} \cite{sherrill2021chemical}, \texttt{dGENERIC} addresses this gap around three design commitments. First, structural invariants---Hamiltonian skew-symmetry, Onsager positive semi-definiteness, mutual degeneracy ($L\nabla S \equiv 0$, $M\nabla E \equiv 0$), and staggered topological coboundary exactness ($d_1 d_0 \equiv 0$)---are satisfied identically at the operator level rather than penalized in a loss function. Second, IEEE-754 \texttt{float64} execution is enforced unconditionally across states, operators, and custom reverse-mode Implicit Function Theorem (IFT) adjoints so discrete thermodynamic identities remain well above single-precision round-off. Third, an independent verification module audits conservation, Jacobi residuals, equilibrium distributions, and fluctuation theorems directly and records signed JSON certificates from which all tables and figures in this article are generated.
+
+\section{Mathematical Formulation}
 
 \subsection{Closed, Generalized, and Open Port-GENERIC}
 
-Closed systems in \texttt{dGENERIC} evolve on a state manifold $\mathcal{Z} \subseteq \mathbb{R}^N$ under the two-generator GENERIC bracket \cite{grmela1997dynamics,ottinger1997dynamics}:
+Closed deterministic systems in \texttt{dGENERIC} evolve on a finite-dimensional or spatially discretized manifold $\mathcal{Z} \subseteq \mathbb{R}^N$ according to the two-generator GENERIC equation \cite{grmela1997dynamics,ottinger1997dynamics,ottinger2005beyond}:
 \begin{equation}
   \dot{z} = L(z)\nabla E(z) + M(z)\nabla S(z),
   \label{eq:generic_closed}
 \end{equation}
-where $E(z)$ is total energy, $S(z)$ is total entropy, $L(z) = -L(z)^\top$ is a skew-symmetric Poisson (or quasi-Poisson) operator, and $M(z) = M(z)^\top \succeq 0$ is a symmetric positive semi-definite Onsager friction matrix, subject to the mutual degeneracy identities
+where $E(z)$ denotes total energy, $S(z)$ denotes total entropy, $L(z) = -L(z)^\top$ is a skew-symmetric Poisson or quasi-Poisson operator, and $M(z) = M(z)^\top \succeq 0$ is a symmetric positive semi-definite Onsager friction matrix. Mutual degeneracy,
 \begin{equation}
   L(z)\nabla S(z) \equiv 0, \qquad M(z)\nabla E(z) \equiv 0,
   \label{eq:degeneracy}
 \end{equation}
-and optional Casimir invariants $C_k(z)$ satisfying $L\nabla C_k \equiv M\nabla C_k \equiv 0$. Together, Eqs.~\eqref{eq:generic_closed}--\eqref{eq:degeneracy} imply exact energy conservation $\dot{E} = \nabla E^\top M \nabla S = 0$ and non-negative entropy production $\dot{S} = \nabla S^\top M \nabla S \ge 0$.
+together with Casimir invariance $L\nabla C_k \equiv M\nabla C_k \equiv 0$, ensures exact energy conservation $\dot{E} = \nabla E^\top M \nabla S = 0$ and non-negative entropy production $\dot{S} = \nabla S^\top M \nabla S \ge 0$ along solutions of Eq.~\eqref{eq:generic_closed}.
 
-For strongly nonlinear activated processes such as finite-affinity mass-action chemical kinetics and Butler--Volmer electrochemistry, \texttt{dGENERIC} additionally supports \texttt{GeneralizedGenericSystem} \cite{mielke2011formulation}:
+For strongly nonlinear activated processes---such as mass-action chemical reactions far from equilibrium and Butler--Volmer interfacial charge transfer---linear friction matrices do not capture exponential affinity dependence without state-dependent singularities. \texttt{dGENERIC} therefore implements \texttt{GeneralizedGenericSystem} following Mielke's convex dual dissipation formulation \cite{mielke2011formulation}:
 \begin{equation}
   \dot{z} = L(z)\nabla E(z) + \nabla_\xi \Psi^*(z, \xi)\Big|_{\xi = \nabla S(z)},
+  \label{eq:generalized_generic}
 \end{equation}
-where $\Psi^*(z, \xi)$ is a convex dual dissipation potential satisfying $\Psi^*(z,0)=0$, $\nabla_\xi\Psi^*(z,0)=0$, $\nabla_\xi^2\Psi^* \succeq 0$, and $\nabla E(z)^\top \nabla_\xi\Psi^*(z,\xi) \equiv 0$.
+where $\Psi^*(z, \xi)$ is convex in $\xi$ with $\Psi^*(z, 0) = 0$, $\nabla_\xi \Psi^*(z, 0) = 0$, $\nabla_\xi^2 \Psi^* \succeq 0$, and orthogonal energy coupling $\nabla E(z)^\top \nabla_\xi \Psi^*(z, \xi) \equiv 0$.
 
-Open boundary-forced or interconnected systems are represented by \texttt{PortGenericSystem} \cite{ramirez2013irreversible}:
+Boundary-forced, chemostatted, and coupled subsystems follow the open Port-GENERIC formulation \cite{ramirez2013irreversible} via \texttt{PortGenericSystem}:
 \begin{equation}
-  \dot{z} = L\nabla E + M\nabla S + G_{\mathrm{port}}(z, u_{\mathrm{ext}}),
+  \dot{z} = L(z)\nabla E(z) + M(z)\nabla S(z) + G_{\mathrm{port}}(z, u_{\mathrm{ext}}),
+  \label{eq:port_generic}
 \end{equation}
-paired with certified external power $P_{\mathrm{ext}} = \nabla E^\top G_{\mathrm{port}}$ and external entropy flux $\Phi_{S,\mathrm{ext}} = \nabla S^\top G_{\mathrm{port}}$, ensuring exact open balances $\dot{E} = P_{\mathrm{ext}}$ and $\dot{S} = \Sigma_{\mathrm{int}} + \Phi_{S,\mathrm{ext}}$ with $\Sigma_{\mathrm{int}} \ge 0$. Subsystems compose hierarchically via \texttt{compose\_systems} and \texttt{PortCoupling}.
+accompanied by explicit port power $P_{\mathrm{ext}} = \nabla E^\top G_{\mathrm{port}}$ and boundary entropy flux $\Phi_{S,\mathrm{ext}} = \nabla S^\top G_{\mathrm{port}}$. Exact open balances $\dot{E} = P_{\mathrm{ext}}$ and $\dot{S} = \Sigma_{\mathrm{int}} + \Phi_{S,\mathrm{ext}}$ with $\Sigma_{\mathrm{int}} \ge 0$ are preserved across individual trajectories and coupled networks assembled via \texttt{compose\_systems} and \texttt{PortCoupling}.
 
-\subsection{Exact Algebraic Degeneracy Constructors}
+\subsection{Algebraic Degeneracy Constructors and Quasi-Poisson Classification}
 
-To prevent round-off violation of Eq.~\eqref{eq:degeneracy} even under discrete gradients $\bar{\nabla} E$ or learned neural potentials, \texttt{dGENERIC} provides two exact algebraic constructors:
+Evaluating Eq.~\eqref{eq:degeneracy} in discrete time requires exact orthogonality not only against analytical gradients $\nabla E$ and $\nabla S$, but also against discrete gradients $\bar{\nabla} E$ and $\bar{\nabla} S$ or learned neural potentials. Rather than projecting dense matrices post hoc, \texttt{dGENERIC} provides two factored constructors that supply both $M$ and its stochastic square root $B$:
 \begin{enumerate}
-  \item \textbf{Morrison--Updike Kulkarni--Nomizu 4-Bracket (\texttt{FourBracketOnsager}):} Given any metric factor $B(z) \in \mathbb{R}^{N\times r}$ with $G = B B^\top \succeq 0$ and invariant gradients $Q = [g_E, \nabla C_1, \dots]$ \cite{morrison2024inclusive}, two-pass modified Gram--Schmidt orthonormalization constructs $\Pi_\perp = I_r - \hat{U}\hat{U}^\top$ on $\mathrm{range}(B^\top Q)^\perp$ and sets
+  \item \emph{Morrison--Updike Kulkarni--Nomizu 4-Bracket (\texttt{FourBracketOnsager}):} Given an arbitrary factor $B(z) \in \mathbb{R}^{N \times r}$ defining $G = B B^\top \succeq 0$ and invariant gradient matrix $Q = [g_E, \nabla C_1, \dots]$ \cite{morrison2024inclusive}, two-pass modified Gram--Schmidt orthonormalization forms $\Pi_\perp = I_r - \hat{U}\hat{U}^\top$ orthogonal to $\mathrm{range}(B^\top Q)$ and sets
   \begin{equation}
-  \begin{aligned}
-    M_4(z; Q) &= \|B^\top Q\|_F^2 \, B \Pi_\perp B^\top, \\
-    B_{\mathrm{eff}} &= \|B^\top Q\|_F \, B \Pi_\perp,
-  \end{aligned}
+    M_4(z; Q) = \|B^\top Q\|_F^2\, B \Pi_\perp B^\top, \quad
+    B_{\mathrm{eff}} = \|B^\top Q\|_F\, B \Pi_\perp.
+    \label{eq:m4}
   \end{equation}
-  reducing to $(g_E^\top G g_E)G - (G g_E)(G g_E)^\top$ for a single invariant while guaranteeing $B_{\mathrm{eff}} B_{\mathrm{eff}}^\top \equiv M_4$ and pathwise noise orthogonality $Q^\top (B_{\mathrm{eff}}\mathrm{d}W_t) \equiv 0$.
-  \item \textbf{Matrix-Free Channel Sum (\texttt{ChannelSumOnsager}):} Physical fluxes decompose into local orthogonalized channels
+  For a single energy invariant, Eq.~\eqref{eq:m4} reduces to $(g_E^\top G g_E) G - (G g_E)(G g_E)^\top$, while guaranteeing $B_{\mathrm{eff}} B_{\mathrm{eff}}^\top \equiv M_4$ and pathwise noise orthogonality $Q^\top (B_{\mathrm{eff}}\mathrm{d}W_t) \equiv 0$.
+  \item \emph{Matrix-Free Channel Sum (\texttt{ChannelSumOnsager}):} Spatial transport and reaction operators decompose into local flux channels,
   \begin{equation}
     M(z; g_E) = \sum_{\alpha=1}^R C_\alpha(z; g_E)^\top \Gamma_\alpha(z) C_\alpha(z; g_E),
+    \label{eq:channel_sum}
   \end{equation}
-  with $\Gamma_\alpha = \Gamma_\alpha^\top \succeq 0$ and $C_\alpha g_E \equiv 0$, yielding the strictly matrix-free $O(N)$ factored stochastic increment $B \mathrm{d}W_t = \sum_\alpha C_\alpha^\top \Gamma_\alpha^{1/2}\mathrm{d}W_{\alpha, t}$.
+  with $\Gamma_\alpha = \Gamma_\alpha^\top \succeq 0$ and $C_\alpha g_E \equiv 0$. Matrix-vector products and factored noise increments $B\,\mathrm{d}W_t = \sum_\alpha C_\alpha^\top \Gamma_\alpha^{1/2}\mathrm{d}W_{\alpha, t}$ execute in $O(N)$ memory without assembling dense $N \times N$ matrices.
 \end{enumerate}
 
-Similarly, \texttt{SkewProjectionPoissonOperator} projects raw skew matrices $L_{\mathrm{raw}}$ via $P L_{\mathrm{raw}} P$ onto $\mathrm{span}(\nabla S, \nabla C_k)^\perp$ and, together with staggered continuum advection brackets (\texttt{CompressibleNavierStokes}, \texttt{ViscoelasticFluid}, \texttt{ResistiveMHD2D}, which carry an $O(h^2)$ discrete momentum-advection Jacobi defect across all boundary conditions), explicitly sets \texttt{is\_canonical\_jacobi = False} per ADR-003, whereas canonical brackets (\texttt{LiePoissonOperator.so3()}, \texttt{ZeroPoissonOperator}, and constant canonical \texttt{ExplicitPoissonOperator}s) retain \texttt{is\_canonical\_jacobi = True} and are audited directly.
+For reversible transport, \texttt{SkewProjectionPoissonOperator} projects arbitrary skew operators $L_{\mathrm{raw}}$ via $P L_{\mathrm{raw}} P$ onto $\mathrm{span}(\nabla S, \nabla C_k)^\perp$. State-dependent projected operators and staggered continuum Euler brackets---which possess an $O(h^2)$ discrete momentum-advection Jacobi defect---explicitly declare \texttt{is\_canonical\_jacobi = False}, whereas canonical brackets such as \texttt{LiePoissonOperator.so3()}, \texttt{ZeroPoissonOperator}, and constant canonical \texttt{ExplicitPoissonOperator}s retain \texttt{is\_canonical\_jacobi = True} and pass cyclic Jacobi checks.
 
-\subsection{Discrete Exterior Calculus (DEC) Complex}
+\subsection{Staggered Discrete Exterior Calculus and Continuum Modules}
 
-For continuum PDEs, \texttt{StaggeredDECComplex} implements the 1D/2D/3D staggered Cartesian de Rham complex $\Omega^0 \xrightarrow{d_0} \Omega^1 \xrightarrow{d_1} \Omega^2 \xrightarrow{d_2} \Omega^3$ under periodic, reflective (Neumann), and open (Dirichlet) boundary conditions. Metric-free topological coboundaries ($d_k$ with entries in $\{-1, 0, +1\}$) are strictly separated from diagonal metric Hodge stars ($\star_k$), guaranteeing $d_1 d_0 \equiv 0$ and $d_2 d_1 \equiv 0$ to machine precision (\dgBenchEightCurlGrad{} on 3D random fields) and exact summation-by-parts adjoints $d_k^{\mathrm{adj}} = \star_k^{-1} d_k^\top \star_{k+1}$ (error \dgBenchEightAdjoint{}). On this complex, \texttt{dGENERIC} provides certified formulations of \texttt{CompressibleNavierStokes}, \texttt{PoiseuilleChannelFlow}, \texttt{ViscoelasticFluid} (unconstrained log-Cholesky SPD conformation tensors), \texttt{CahnHilliardCook}, multicomponent Fickian/Stefan--Maxwell \texttt{ReactiveTransport}, \texttt{PNPElectrolyteCell}, and \texttt{ResistiveMHD2D} (preserving $\|\nabla_h \cdot \mathbf{B}\|_\infty = \dgBenchTenDivB{}$ via constrained transport).
+Continuum PDEs are discretized on \texttt{StaggeredDECComplex}, implementing a 1D, 2D, and 3D Cartesian de Rham complex $\Omega^0 \xrightarrow{d_0} \Omega^1 \xrightarrow{d_1} \Omega^2 \xrightarrow{d_2} \Omega^3$ under periodic, reflective (homogeneous Neumann), and open (homogeneous Dirichlet) boundary conditions \cite{desbrun2005discrete}. Metric-free topological incidence operators ($d_k \in \{-1, 0, +1\}$) are isolated from diagonal metric Hodge stars ($\star_k$), preserving $d_1 d_0 \equiv 0$ and $d_2 d_1 \equiv 0$ to machine precision and yielding exact summation-by-parts duals $d_k^{\mathrm{adj}} = \star_k^{-1} d_k^\top \star_{k+1}$.
 
-\subsection{Nonlinear Chemistry and Electrochemistry}
+Built on this complex, \texttt{dgeneric.dec} supplies \texttt{CompressibleNavierStokes}, \texttt{PoiseuilleChannelFlow}, \texttt{ViscoelasticFluid} (Oldroyd-B and FENE-P using an unconstrained log-Cholesky conformation parameterization that enforces symmetric positive-definiteness without eigenvalue clipping), \texttt{CahnHilliardCook}, multicomponent Fickian and Stefan--Maxwell \texttt{ReactiveTransport}, \texttt{PNPElectrolyteCell}, and \texttt{ResistiveMHD2D}. In \texttt{ResistiveMHD2D}, magnetic fluxes reside on cell faces and update strictly through the topological dual curl of the motional and resistive electric field, locking $\|\nabla_h \cdot \mathbf{B}\|_\infty < 10^{-15}$ without divergence cleaning.
 
-Closed chemical mixtures use exact Helmholtz-derived thermodynamics (\texttt{IdealMixtureThermo}, \texttt{RegularSolutionThermo}) satisfying $\partial S/\partial u|_c = 1/T$ and $\partial S/\partial c_i|_u = -\mu_i/T$ to machine precision. \texttt{ReactionNetwork.from\_equations} verifies Wegscheider--Lewis cycle detailed balance ($C \ln(k^+/k^-) = 0$) before compiling either a log-mean Onsager \texttt{GenericSystem} with
+\subsection{Non-Ideal Chemistry, Detailed Balance, and Electrochemistry}
+
+Mixture thermodynamics is derived directly from Helmholtz free energies in \texttt{IdealMixtureThermo} and \texttt{RegularSolutionThermo}, guaranteeing the Maxwell and thermodynamic identities $\partial S/\partial u|_c = 1/T$ and $\partial S/\partial c_i|_u = -\mu_i/T$. Given stoichiometric equations and forward/reverse rate or Arrhenius parameters, \texttt{ReactionNetwork.from\_equations} extracts a cycle basis of the stoichiometric matrix and verifies the Wegscheider--Lewis detailed-balance condition $\|C \ln(k^+/k^-)\|_\infty \le \mathrm{tol}$. Closed cycle-violating networks are rejected with a diagnostic error and must be compiled explicitly as open chemostat or CSTR \texttt{PortGenericSystem}s.
+
+Certified closed networks compile either to a log-mean Onsager \texttt{GenericSystem} utilizing
 \begin{equation}
-  \Lambda(a, b) = \frac{a - b}{\ln a - \ln b} = \frac{a+b}{2}\frac{\tanh x}{x}, \quad x = \tfrac{1}{2}\ln\frac{b}{a},
+  \Lambda(a, b) = \frac{a - b}{\ln a - \ln b} = \frac{a + b}{2}\frac{\tanh x}{x}, \quad
+  x = \frac{1}{2}\ln\frac{b}{a},
+  \label{eq:logmean}
 \end{equation}
-(stabilized via an 18th-order even Taylor polynomial for $|x| < 0.12$), or a Mielke $\cosh$ \texttt{GeneralizedGenericSystem} with $\Psi^*(z, \xi) = \sum_r 2\sqrt{R_r^+ R_r^-}(\cosh(\xi_r/2)-1)$. Driven cycle-violating networks are rejected as closed systems and explicitly routed to chemostat \texttt{PortGenericSystem}s (ADR-004). \texttt{ButlerVolmerElectrode} provides exact Nernst equilibrium potentials, $\sinh$/asymmetric-$\alpha$ kinetics, and capacitive double-layer port coupling.
+evaluated smoothly via an 18th-order even Taylor expansion for $|x| < 0.12$ to avoid $0/0$ cancellation near equilibrium, or to a Mielke $\cosh$ \texttt{GeneralizedGenericSystem} with dual potential $\Psi^*(z, \xi) = \sum_r 2\sqrt{R_r^+ R_r^-}(\cosh(\xi_r/2)-1)$. \texttt{ButlerVolmerElectrode} provides Nernst equilibrium potentials, asymmetric transfer-coefficient ($\alpha$) Faradaic kinetics, and capacitive double-layer coupling.
 
-\subsection{Discrete-FDT Stochastic GENERIC}
+\subsection{Stochastic GENERIC and Discrete FDT}
 
-Thermal fluctuations obey the It\^o SDE \cite{ottinger2005beyond,delong2013temporal,delong2014brownian}:
-\begin{equation}
-\begin{aligned}
-  \mathrm{d}z &= \Big(L\nabla E + M\nabla S + G_{\mathrm{port}}\Big)\mathrm{d}t \\
-  &\quad + \big(k_B \nabla \cdot M + k_B \nabla \cdot L\big)\mathrm{d}t + \sqrt{2 k_B}\, B(z)\,\mathrm{d}W_t,
-\end{aligned}
-\end{equation}
-where $(\nabla\cdot A)_j = \sum_i \partial_i A_{ij}$ ensures zero stationary Fokker--Planck current for both microcanonical and canonical equilibria, even when $L(z)$ has non-zero column divergence. \texttt{DelongDonevImplicitMidpoint}, \texttt{DelongDonevExplicitMidpoint}, and \texttt{StochasticRIS} evaluate $\nabla\cdot M$ and $\nabla\cdot L$ either via exact AD traces (\texttt{vmap} for $N \le 128$, $O(N)$ \texttt{fori\_loop} for $N > 128$) or $O(\varepsilon^2)$ centered Random Finite Differences (RFD), while guaranteeing pathwise $\nabla E^\top B\,\mathrm{d}W_t \equiv 0$ in every Monte Carlo trajectory.
-
-\section{Software Architecture and Algorithms}
-
-\subsection{Package Layout and Strict \texttt{float64} Precision}
-
-\texttt{dGENERIC} is implemented in Python $\ge 3.11$ on JAX and Equinox with strict static typing (\texttt{mypy --strict}) and zero external C++/CUDA build dependencies. Importing \texttt{dgeneric} enables \texttt{jax\_enable\_x64 = True} and enforces \texttt{assert\_float64} across all states, potentials, operators, and trajectories, immediately raising \texttt{PrecisionError} on any silent \texttt{float32} downcast (ADR-001). Every state PyTree maps isomorphically to $\mathbb{R}^N$ via \texttt{StateSpace} with explicit positivity masks.
-
-\subsection{Structure-Preserving Integrators and IFT Adjoints}
-
-\texttt{DiscreteGradientIntegrator} enforces exact discrete conservation $E(z') - E(z) = \bar{g}_E^\top \Delta z = 0$ and $S(z') - S(z) = \bar{g}_S^\top \Delta z \ge 0$ using smooth Taylor-regularized \texttt{GonzalezDiscreteGradient}, Gauss--Legendre \texttt{AVFDiscreteGradient}, or coordinate-incremental \texttt{ItohAbeDiscreteGradient}. \texttt{ReversibleIrreversibleSplitting} implements Shang--\"Ottinger Strang splitting \cite{shang2020structure} with optional second-order modified shadow Hamiltonian correction, while \texttt{PositivityLogIntegrator} pulls the GENERIC geometry back to log-coordinates $y_i = \ln z_i$ (using a 16th-order Horner expansion of $(\exp x - 1)/x$ for $|x| < 0.25$) to preserve strict positivity $c_i, \rho > 0$ across 12-decade stiff depletion without clipping.
-
-All implicit solvers execute damped Armijo--Newton inside \texttt{jax.lax.while\_loop} (using dense LU for $N \le 256$ and matrix-free \texttt{lineax} GMRES for $N > 256$) wrapped in a custom \texttt{@jax.custom\_vjp} implementing the Implicit Function Theorem:
+Thermally fluctuating dynamics follow the It\^o stochastic differential equation \cite{ottinger2005beyond,delong2013temporal,delong2014brownian}:
 \begin{equation}
 \begin{aligned}
-  \left(\frac{\partial F}{\partial z'}\right)^\top \lambda &= \bar{z}', \\
-  \bar{z} = -\left(\frac{\partial F}{\partial z}\right)^\top \lambda, &\qquad
-  \bar{\theta} = -\left(\frac{\partial F}{\partial \theta}\right)^\top \lambda,
+  \mathrm{d}z &= \Big(L\nabla E + M\nabla S + G_{\mathrm{port}} + k_B \nabla \cdot M + k_B \nabla \cdot L\Big)\mathrm{d}t \\
+  &\quad + \sqrt{2 k_B}\, B(z)\,\mathrm{d}W_t,
+  \label{eq:sgeneric}
 \end{aligned}
 \end{equation}
-keeping backward memory strictly $O(1)$ with respect to \texttt{max\_newton\_iters}.
+where column-wise divergences $(\nabla \cdot A)_j = \sum_i \partial_i A_{ij}$ cancel spurious drift in the Fokker--Planck operator for both microcanonical equilibria ($\nabla \cdot L = 0$) and canonical ensembles with state-dependent $L(z)$ or $M(z)$. \texttt{DelongDonevImplicitMidpoint}, \texttt{DelongDonevExplicitMidpoint}, and \texttt{StochasticRIS} evaluate $\nabla \cdot M$ and $\nabla \cdot L$ either via exact reverse/forward automatic differentiation (\texttt{vmap} for $N \le 128$ and $O(N)$ \texttt{fori\_loop} above $128$) or $O(\varepsilon^2)$ centered Random Finite Differences (RFD), while pathwise increments $B(z)\,\mathrm{d}W_t$ preserve $\nabla E^\top B\,\mathrm{d}W_t \equiv 0$ in every realization.
 
-\subsection{Mori--Zwanzig Inference and FIM Identifiability}
+\section{Software Architecture and Numerical Algorithms}
 
-In \texttt{dgeneric.inference}, \texttt{StructuredGenericModel} provides a learnable Mori--Zwanzig parameterization combining an Input-Convex Neural Network (ICNN) with positive hidden weights and quadratic/log-barrier terms to guarantee $\nabla^2 S_\theta(z) \prec 0$ strictly everywhere, alongside smooth energy $E_\theta(z)$, skew-projected $L_\theta(z)$, and PSD $M_\theta(z)$ (\texttt{ChannelSumOnsager} or \texttt{FourBracketOnsager}). The driver \texttt{fit\_generic\_model} optimizes either \texttt{StructuredGenericModel} closures or physical parameter PyTrees via \texttt{optax} through batched (\texttt{jax.vmap}) IFT rollouts.
+\subsection{Package Organization and IEEE-754 \texttt{float64} Enforcement}
 
-To quantify parameter uncertainty and detect unidentifiable or sloppy transport directions honestly, \texttt{fisher\_information\_svd} computes the exact whitened trajectory Jacobian $\tilde{J} = \Sigma^{-1/2} \partial \hat{y} / \partial \theta$ via reverse-mode AD (\texttt{jax.jacrev} through IFT), avoids condition-number squaring by decomposing $\tilde{J} = U \Sigma_J V^\top$ in \texttt{float64}, reports the Gauss--Newton FIM $F = \tilde{J}^\top \tilde{J}$, Cram\'er--Rao bounds $\sigma_{\mathrm{CRB},i} = \sqrt{(F^{-1})_{ii}}$ (assigning $\infty$ to parameters loading onto null directions), and flags collinear or sloppy singular modes.
+\texttt{dGENERIC} requires Python $\ge 3.11$, JAX, Equinox \cite{kidger2021equinox}, \texttt{lineax}, \texttt{optimistix}, \texttt{optax}, SciPy, and NumPy, with no custom C++ or CUDA compilation step. Importing \texttt{dgeneric} activates \texttt{jax\_enable\_x64 = True}. Every public constructor, operator application, and integrator step calls \texttt{assert\_float64}, raising \texttt{PrecisionError} immediately upon any silent downcast to \texttt{float32}, \texttt{bfloat16}, or \texttt{float16}. State PyTrees (containing arrays, nested dictionaries, or DEC staggered form tuples) map bijectively onto $\mathbb{R}^N$ via \texttt{StateSpace}, carrying per-coordinate positivity masks for concentrations, mass densities, and internal energies. Table~\ref{tab:architecture} summarizes the seven top-level subpackages.
 
-\begin{lstlisting}[language=Python,caption={Minimal certified workflow in \texttt{dGENERIC}.}]
+\begin{table*}[t]
+\caption{Package architecture of \texttt{dGENERIC}, listing physical responsibilities, key public abstractions, and structural invariants enforced by construction.}
+\label{tab:architecture}
+\begin{ruledtabular}
+\footnotesize
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.18\textwidth} >{\raggedright\arraybackslash}p{0.44\textwidth} >{\raggedright\arraybackslash}p{0.33\textwidth}}
+Subpackage & Core Public Classes / Functions & Structural Invariant Enforced \\
+\hline
+\texttt{dgeneric.precision} & \texttt{as\_f64}, \texttt{assert\_float64}, \texttt{PrecisionError} & Strict IEEE-754 \texttt{float64}; zero silent downcasts \\
+\texttt{dgeneric.core} & \texttt{GenericSystem}, \texttt{PortGenericSystem}, \texttt{FourBracketOnsager}, \texttt{ChannelSumOnsager} & $L=-L^\top$, $M=B B^\top \succeq 0$, $L\nabla S \equiv M\nabla E \equiv 0$ \\
+\texttt{dgeneric.integrators} & \texttt{DiscreteGradientIntegrator}, \texttt{PositivityLogIntegrator}, \texttt{DelongDonevImplicitMidpoint} & $\Delta E=0$ (or port balance), $\Delta S_n \ge 0$, $c_i>0$, discrete FDT \\
+\texttt{dgeneric.chemistry} & \texttt{IdealMixtureThermo}, \texttt{RegularSolutionThermo}, \texttt{ReactionNetwork}, \texttt{ButlerVolmerElectrode} & Gibbs identities, Wegscheider--Lewis balance, Nernst equilibrium \\
+\texttt{dgeneric.dec} & \texttt{StaggeredDECComplex}, \texttt{CompressibleNavierStokes}, \texttt{ViscoelasticFluid}, \texttt{ResistiveMHD2D} & $d_1 d_0 \equiv 0$, $d_2 d_1 \equiv 0$, $\mathbf{C}\succ 0$, $\|\nabla_h\cdot\mathbf{B}\|_\infty=0$ \\
+\texttt{dgeneric.inference} & \texttt{StructuredGenericModel}, \texttt{fit\_generic\_model}, \texttt{fisher\_information\_svd} & Strictly concave $S_\theta$, $O(1)$-memory IFT VJP, CRB rank audit \\
+\texttt{dgeneric.verify} & \texttt{audit\_system}, \texttt{audit\_trajectory}, \texttt{audit\_ks\_equilibrium}, \texttt{audit\_jarzynski\_crooks} & Independent invariant \& statistical verification + SHA-256 JSON \\
+\end{tabular}
+\end{ruledtabular}
+\end{table*}
+
+\subsection{Structure-Preserving Integrators and $O(1)$-Memory IFT Adjoints}
+
+Deterministic integration combines three complementary schemes:
+\begin{itemize}
+  \item \texttt{DiscreteGradientIntegrator} implements smooth Taylor-regularized \texttt{GonzalezDiscreteGradient} \cite{gonzalez1996time}, Gauss--Legendre \texttt{AVFDiscreteGradient} \cite{quispel2008new}, and coordinate-incremental \texttt{ItohAbeDiscreteGradient} \cite{itoh1988hamiltonian}, enforcing $E(z') - E(z) = \bar{g}_E^\top \Delta z = 0$ and $S(z') - S(z) = \bar{g}_S^\top \Delta z \ge 0$ identically at arbitrary step sizes $\Delta t$.
+  \item \texttt{ReversibleIrreversibleSplitting} executes symmetric Shang--\"Ottinger Strang splitting \cite{shang2020structure} with optional modified shadow Hamiltonian corrections.
+  \item \texttt{PositivityLogIntegrator} maps positive state components to logarithmic coordinates $y_i = \ln z_i$ while evaluating $(\exp x - 1)/x$ via a 16th-order Horner expansion for $|x| < 0.25$, maintaining strict positivity across 12-decade depletion without state clipping.
+\end{itemize}
+
+Implicit step residuals $F(z', z, \theta) = 0$ are solved with an Armijo line-searched Newton loop inside \texttt{jax.lax.while\_loop}, dispatching automatically from dense LU factorization for $N \le 256$ to matrix-free \texttt{lineax} GMRES for $N > 256$. Reverse-mode differentiation wraps the entire nonlinear solve in a \texttt{@jax.custom\_vjp} rule implementing the Implicit Function Theorem:
+\begin{equation}
+  \left(\frac{\partial F}{\partial z'}\right)^\top \lambda = \bar{z}', \quad
+  \bar{z} = -\left(\frac{\partial F}{\partial z}\right)^\top \lambda, \quad
+  \bar{\theta} = -\left(\frac{\partial F}{\partial \theta}\right)^\top \lambda.
+  \label{eq:ift}
+\end{equation}
+Because gradients depend solely on the converged solution $(z', z)$ rather than unrolled Newton iterates, backward memory scales as $O(1)$ with respect to the iteration count \texttt{max\_newton\_iters}.
+
+\subsection{Differentiable Mori--Zwanzig Closures and Fisher Information Identifiability}
+
+In \texttt{dgeneric.inference}, \texttt{StructuredGenericModel} represents unknown coarse-grained thermodynamics using smooth potentials $E_\theta(z)$, strictly concave entropies $S_\theta(z)$ built from Input-Convex Neural Networks \cite{amos2017input} (with softplus-constrained positive hidden weights and quadratic or log-barrier regularization ensuring $\nabla^2 S_\theta \prec 0$), skew-projected Poisson operators $L_\theta(z)$, and factored Onsager operators $M_\theta(z)$. The fitting driver \texttt{fit\_generic\_model} optimizes either structured closures or explicit physical parameter PyTrees via \texttt{optax} through batched (\texttt{jax.vmap}) IFT rollouts.
+
+Because dynamical inverse problems in chemical physics frequently exhibit parameter sloppiness \cite{transtrum2015perspective} or collinear directions where finite observations cannot separate individual constants, \texttt{fisher\_information\_svd} computes the exact whitened trajectory Jacobian $\tilde{J} = \Sigma^{-1/2} \partial \hat{y} / \partial \theta$ via reverse-mode AD (\texttt{jax.jacrev}) through Eq.~\eqref{eq:ift}. Performing an SVD $\tilde{J} = U \Sigma_J V^\top$ in \texttt{float64} before forming $F = \tilde{J}^\top \tilde{J}$ avoids squaring small singular values, computes Cram\'er--Rao standard errors $\sigma_{\mathrm{CRB},i} = \sqrt{(F^{-1})_{ii}}$, assigns $\sigma_{\mathrm{CRB}} = \infty$ along null directions rather than hiding rank deficiency via Tikhonov damping, and labels sloppy modes cleanly.
+
+\subsection{Application Programming Interface and Verification Workflow}
+
+Listing~\ref{lst:quickstart} illustrates the standard workflow in \texttt{dGENERIC}: define \texttt{ThermodynamicPotentials}, construct operators and \texttt{StateSpace}, run \texttt{audit\_system} to certify algebraic identities prior to simulation, integrate with \texttt{DiscreteGradientIntegrator}, and certify the resulting \texttt{TrajectoryResult} with \texttt{audit\_trajectory}.
+
+\begin{lstlisting}[caption={Minimal certified workflow on a closed $SO(3)$ rigid body with Morrison--Updike dissipation.},label={lst:quickstart}]
 import jax.numpy as jnp
 from dgeneric.core import (
     FourBracketOnsager, GenericSystem,
-    LiePoissonOperator, StateSpace, ThermodynamicPotentials,
+    LiePoissonOperator, StateSpace,
+    ThermodynamicPotentials,
 )
 from dgeneric.integrators import DiscreteGradientIntegrator
-from dgeneric.verify.auditor import audit_system, audit_trajectory
+from dgeneric.verify.auditor import (
+    audit_system, audit_trajectory,
+)
 
+inv_i = jnp.array([1.0, 0.5, 0.25])
 pots = ThermodynamicPotentials(
-    energy_fn=lambda z, _p: 0.5 * jnp.sum(jnp.array([1.0, 0.5, 0.25]) * z * z),
+    energy_fn=lambda z, _p: 0.5 * jnp.sum(inv_i * z * z),
     entropy_fn=lambda z, _p: 0.5 * jnp.dot(z, z),
 )
 sys = GenericSystem(
     potentials=pots,
     poisson=LiePoissonOperator.so3(),
-    onsager=FourBracketOnsager(lambda _z, _p: jnp.eye(3, 2) * 0.25, noise_dim=2),
+    onsager=FourBracketOnsager(
+        lambda _z, _p: jnp.eye(3, 2) * 0.25, noise_dim=2
+    ),
     state_space=StateSpace.vector(3),
 )
 z0 = jnp.array([1.2, -0.7, 0.9])
 audit_system(sys, z0[None, :]).raise_if_failed()
-traj = DiscreteGradientIntegrator().integrate(sys, z0, jnp.linspace(0.0, 10.0, 41))
+ts = jnp.linspace(0.0, 10.0, 41)
+traj = DiscreteGradientIntegrator().integrate(sys, z0, ts)
 audit_trajectory(sys, traj).raise_if_failed()
 \end{lstlisting}
 
-\section{Verification, Benchmarks, and Comparisons}
+\section{Verification and Benchmarks}
 
-All 15 quantitative verification benchmarks from \texttt{docs/context/MATH\_SPEC.md} are executed reproducibly in strict \texttt{float64} by \texttt{benchmarks/run\_all.py} and verified by SHA-256-signed certificates in \texttt{benchmarks/results/}. Table~\ref{tab:benchmark_summary} summarizes the complete pass ledger.
+All 15 benchmark problems in the verification suite run in strict IEEE-754 \texttt{float64} via \texttt{benchmarks/run\_all.py} and emit SHA-256-signed JSON certificates in \texttt{benchmarks/results/}. Table~\ref{tab:benchmark_summary} summarizes the measured error and statistical pass metrics across all 15 tests.
 
 \dgBenchmarkSummaryTable
 
-\subsection{Conservation, Adjoints, and Continuum DEC}
+\subsection{Conservation, Implicit Adjoints, and Continuum DEC Convergence}
 
-Figure~\ref{fig:fig1}(a) contrasts \texttt{DiscreteGradientIntegrator} against explicit RK4 and adaptive SciPy RK45 on the $SO(3)$ rigid body with \texttt{FourBracketOnsager} dissipation at $\Delta t = 0.5$: \texttt{dGENERIC} preserves total energy to \dgBenchThreeDgHalf{} (and \dgBenchThreeDgLarge{} even at $\Delta t = 1.0$) with $\Delta S_n \ge 0$, whereas explicit RK4 drifts by \dgBenchThreeRkFour{} and RK45 (\texttt{rtol}=10$^{-2}$) drifts by \dgBenchThreeRkFourFive{}. Open Port-GENERIC power balance holds to \dgBenchFourPortLarge{} at $\Delta t = 1.0$, and IFT gradients match 4th-order finite differences to \dgBenchFiveDgGrad{} (DG) and \dgBenchFivePosGrad{} (PositivityLog), while matrix-free \texttt{lineax} GMRES matches dense LU to \dgBenchFiveGmresErr{} at $N=260$.
+Figure~\ref{fig:fig1}(a) compares \texttt{DiscreteGradientIntegrator} against classic 4th-order Runge--Kutta (RK4) and adaptive SciPy RK45 on the $SO(3)$ rigid body with \texttt{FourBracketOnsager} dissipation. At $\Delta t = 0.5$, \texttt{dGENERIC} preserves total energy to \dgBenchThreeDgHalf{} (and \dgBenchThreeDgLarge{} even at $\Delta t = 1.0$) with $\Delta S_n \ge 0$, whereas RK4 drifts by \dgBenchThreeRkFour{} and RK45 (\texttt{rtol}$=10^{-2}$) drifts by \dgBenchThreeRkFourFive{}. Open Port-GENERIC power balance holds to \dgBenchFourPortLarge{} at $\Delta t = 1.0$. Exactness of the IFT VJP is verified against 4th-order finite differences to \dgBenchFiveDgGrad{} for discrete-gradient steps and \dgBenchFivePosGrad{} for logarithmic positivity steps, while matrix-free \texttt{lineax} GMRES matches dense LU at $N = 260$ to \dgBenchFiveGmresErr{}.
 
-In chemistry and electrochemistry, \texttt{RegularSolutionThermo} networks reproduce exact mass-action rates across 10 concentration decades to \dgBenchSixRhsErr{} and equilibrium constants to \dgBenchSixKeqErr{}, while the 2D \texttt{ButlerVolmerElectrode} + \texttt{PNPElectrolyteCell} satisfies Gauss's Law to \dgBenchSevenGauss{} and port energy balance to \dgBenchSevenPort{}. On \texttt{StaggeredDECComplex}, Fig.~\ref{fig:fig1}(b) confirms second-order $O(h^2)$ spatial convergence for 2D compressible Euler fluxes (observed order \dgBenchNineEulerOrder{}) and Poiseuille viscous heating (order \dgBenchNinePoisOrder{}). Large-$\Delta t$ compressible Navier--Stokes conserves energy to \dgBenchNineNsDg{} (vs.\ \dgBenchNineNsRkFour{} for RK4), and 2D resistive MHD maintains $\|\nabla_h\cdot\mathbf{B}\|_\infty = \dgBenchTenDivB{}$ and energy drift \dgBenchTenMhdDg{}.
+On \texttt{StaggeredDECComplex}, 3D random-field checks verify $\|d_1 d_0\|_\infty = \dgBenchEightCurlGrad{}$ and discrete summation-by-parts adjoint consistency to \dgBenchEightAdjoint{}. Figure~\ref{fig:fig1}(b) confirms second-order $O(h^2)$ spatial convergence for 2D compressible Euler momentum fluxes (empirical order \dgBenchNineEulerOrder{}) and Poiseuille viscous heating (order \dgBenchNinePoisOrder{}). Over coarse time steps on compressible Navier--Stokes, \texttt{DiscreteGradientIntegrator} holds relative energy drift to \dgBenchNineNsDg{} versus \dgBenchNineNsRkFour{} for RK4.
 
 \begin{figure*}[t]
   \centering
   \includegraphics[width=0.92\textwidth]{../benchmarks/figures/fig1_conservation_and_baselines.pdf}
-  \caption{(a) Energy drift on the $SO(3)$ rigid body at $\Delta t = 0.5$ comparing \texttt{DiscreteGradientIntegrator} against explicit RK4 and SciPy RK45. (b) Second-order $O(h^2)$ DEC spatial convergence for 2D compressible Euler momentum flux and Poiseuille viscous heating.}
+  \caption{(a) Relative energy drift on the closed $SO(3)$ rigid body with $M_4$ dissipation comparing \texttt{DiscreteGradientIntegrator} at $\Delta t=0.5$ against explicit RK4 and adaptive SciPy RK45. (b) Second-order $O(h^2)$ spatial convergence on \texttt{StaggeredDECComplex} for 2D compressible Euler momentum flux and Poiseuille viscous heating.}
   \label{fig:fig1}
 \end{figure*}
 
-\subsection{Discrete-FDT Stochastic Verification}
+\subsection{Chemical Kinetics, 2D Electrochemistry, and Resistive MHD}
 
-Figure~\ref{fig:fig2} presents the four statistical-mechanics and fluctuating hydrodynamics benchmarks:
-\begin{itemize}
-  \item \textbf{Multiplicative Double-Well \& OU FDT (Bench~11):} With $N_{\mathrm{ens}}=10{,}000$ samples in $S(x)=-x^4/4+x^2/2$ and $M(x)=1+0.8\sin^2 x$, \texttt{DelongDonevImplicitMidpoint} achieves Kolmogorov--Smirnov $p=\dgBenchElevenImpP{}$ and explicit centered-RFD achieves $p=\dgBenchElevenExpRfdP{}$ against exact Gibbs--Boltzmann quadrature, whereas omitting $k_B\nabla\cdot M$ is decisively rejected ($p=\dgBenchElevenNoDivmP{}$). At $\Delta t=0.5$ on Ornstein--Uhlenbeck, implicit midpoint recovers variance \dgBenchElevenOuImp{} (exact $1.0$), while Euler--Maruyama suffers a massive FDT violation (\dgBenchElevenOuEm{}).
-  \item \textbf{High-CFL Structure Factors (Bench~12):} At diffusive $\mathrm{CFL}=4.0$ on 1D DEC diffusion, implicit midpoint satisfies $S(k)=k_B$ across all modes ($\max |z| = \dgBenchTwelveMaxZ{}$, pathwise energy drift \dgBenchTwelveEnergy{}), while Euler--Maruyama explodes immediately.
-  \item \textbf{Non-Equilibrium Giant Fluctuations (Bench~13):} An imposed concentration gradient yields $S_{\mathrm{neq}}(k)\propto k^{\dgBenchThirteenSlope{}}$ with 95\% CI $[\dgBenchThirteenSlopeLow{}, \dgBenchThirteenSlopeHigh{}]$ ($R^2 = \dgBenchThirteenRtwo{}$).
-  \item \textbf{Jarzynski \& Crooks (Bench~14):} Forward/reverse \texttt{StochasticRIS} ($N_{\mathrm{ens}}=8{,}000$) yields $\Delta F_{\mathrm{JF}} = \dgBenchFourteenJf{}$, $\Delta F_{\mathrm{BAR}} = \dgBenchFourteenBar{}$, and Crooks crossing $W^* = \dgBenchFourteenCrooks{}$, all bracketing the exact quadrature free-energy difference $\Delta F_{\mathrm{exact}} = \dgBenchFourteenExact{}$ within 95\% bootstrap CIs.
-\end{itemize}
+For a 10-decade \texttt{RegularSolutionThermo} mixture reaction network, log-mean GENERIC compilation reproduces exact non-ideal mass-action right-hand sides to \dgBenchSixRhsErr{} and thermodynamic equilibrium constants to \dgBenchSixKeqErr{} while preserving positivity via \texttt{PositivityLogIntegrator}. On a 2D \texttt{PNPElectrolyteCell} coupled to \texttt{ButlerVolmerElectrode} boundary ports, Gauss's Law holds to \dgBenchSevenGauss{} and discrete port energy balance holds to \dgBenchSevenPort{}. On 2D \texttt{ResistiveMHD2D} at $\Delta t = 0.2$, constrained transport preserves $\|\nabla_h \cdot \mathbf{B}\|_\infty = \dgBenchTenDivB{}$ and total energy conservation to \dgBenchTenMhdDg{} during Ohmic heating.
+
+\subsection{Fluctuating Hydrodynamics, Equilibrium Sampling, and Fluctuation Theorems}
+
+Figure~\ref{fig:fig2} summarizes four stochastic verification benchmarks:
+\begin{enumerate}
+  \item \emph{Multiplicative Double-Well and Ornstein--Uhlenbeck FDT (Fig.~\ref{fig:fig2}(a)):} On $S(x) = -x^4/4 + x^2/2$ with state-dependent mobility $M(x) = 1 + 0.8\sin^2 x$ ($N_{\mathrm{ens}}=10{,}000$), \texttt{DelongDonevImplicitMidpoint} yields Kolmogorov--Smirnov $p = \dgBenchElevenImpP{}$ (and explicit centered-RFD yields $p = \dgBenchElevenExpRfdP{}$) against exact Gibbs--Boltzmann quadrature, whereas omitting $k_B\nabla\cdot M$ is rejected at $p = \dgBenchElevenNoDivmP{}$. On an Ornstein--Uhlenbeck mode at $\Delta t = 0.5$, implicit midpoint recovers variance \dgBenchElevenOuImp{} (exact $1.0$), compared with \dgBenchElevenOuEm{} for Euler--Maruyama.
+  \item \emph{High-CFL Structure Factors (Fig.~\ref{fig:fig2}(b)):} At diffusive $\mathrm{CFL} = 4.0$ on 1D DEC diffusion, implicit midpoint reproduces the flat equilibrium structure factor $S(k) = k_B$ ($\max |z| = \dgBenchTwelveMaxZ{}$, pathwise energy drift \dgBenchTwelveEnergy{}), where explicit Euler--Maruyama diverges.
+  \item \emph{Non-Equilibrium Giant Fluctuations (Fig.~\ref{fig:fig2}(c)):} An imposed scalar gradient on 1D staggered fluctuating hydrodynamics recovers the $k^{-4}$ power law \cite{vailati1997giant,donev2014low} with measured exponent $\dgBenchThirteenSlope{}$ (95\% bootstrap CI $[\dgBenchThirteenSlopeLow{}, \dgBenchThirteenSlopeHigh{}]$, $R^2 = \dgBenchThirteenRtwo{}$).
+  \item \emph{Jarzynski and Crooks Fluctuation Theorems (Fig.~\ref{fig:fig2}(d)):} Forward and reverse protocols using \texttt{StochasticRIS} ($N_{\mathrm{ens}}=8{,}000$) \cite{jarzynski1997nonequilibrium,crooks1999entropy} recover $\Delta F_{\mathrm{JF}} = \dgBenchFourteenJf{}$, Bennett acceptance ratio $\Delta F_{\mathrm{BAR}} = \dgBenchFourteenBar{}$, and Crooks histogram crossing $W^* = \dgBenchFourteenCrooks{}$, bracketing the quadrature reference $\Delta F_{\mathrm{exact}} = \dgBenchFourteenExact{}$ within 95\% CIs.
+\end{enumerate}
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.86\textwidth]{../benchmarks/figures/fig2_stochastic_fdt_and_fluctuations.pdf}
-  \caption{Stochastic GENERIC verification from signed certificates: (a) double-well equilibrium PDF with and without $k_B\nabla\cdot M$, (b) DEC structure factor $S(k)$ at $\mathrm{CFL}=4.0$, (c) $k^{-4}$ giant fluctuations, and (d) Crooks forward/reverse work densities.}
+  \includegraphics[width=0.88\textwidth]{../benchmarks/figures/fig2_stochastic_fdt_and_fluctuations.pdf}
+  \caption{Stochastic GENERIC benchmarks generated from signed certificates: (a) double-well equilibrium sampling with and without $k_B\nabla\cdot M$, (b) equilibrium structure factor $S(k)$ at $\mathrm{CFL}=4.0$, (c) non-equilibrium $k^{-4}$ giant fluctuations, and (d) forward/reverse work densities crossing at $\Delta F_{\mathrm{exact}}$.}
   \label{fig:fig2}
 \end{figure*}
 
-\subsection{Coupled Mori--Zwanzig Inference, FIM, and 10$\times$ OOD}
+\subsection{Coupled Parameter Identification, $10\times$ OOD Extrapolation, and FIM Identifiability}
 
-We showcase Phase 6 thermodynamic system identification on a 7D coupled reacting-viscous-conducting system combining two exothermic detailed-balanced Arrhenius reactions ($A \leftrightarrow B \leftrightarrow C$ with hidden activation energies $E_{a,1}, E_{a,2}$), an elastic shear oscillator damped by viscosity $\mu$ (generating viscous heating), and Fourier thermal conduction $\kappa$ to a heat-capacity wall. From three noisy trajectories ($\sigma = 2.5\times 10^{-3}$) over $t \in [0, 2.5]$, \texttt{fit\_generic\_model} recovers all four physical parameters within $\dgBenchFifteenMaxParamErr{}$ maximum relative error and $\le \dgBenchFifteenMaxZ{}\sigma_{\mathrm{CRB}}$ of the exact IFT Gauss--Newton Cram\'er--Rao bounds (Table~\ref{tab:mz_recovery}).
+To test inverse inference on a coupled multiphysics problem, we fit a 7D reacting-viscous-conducting system combining two exothermic Arrhenius reactions ($A \leftrightarrow B \leftrightarrow C$ with activation energies $E_{a,1}, E_{a,2}$), a viscously damped shear oscillator (viscosity $\mu$), and Fourier thermal conduction $\kappa$. From three noisy trajectories ($\sigma = 2.5 \times 10^{-3}$) over $t \in [0, 2.5]$, \texttt{fit\_generic\_model} recovers all four kinetic and transport parameters within \dgBenchFifteenMaxParamErr{} relative error and $\le \dgBenchFifteenMaxZ{}\sigma_{\mathrm{CRB}}$ of the Cram\'er--Rao lower bounds (Table~\ref{tab:mz_recovery}).
 
 \dgMzParameterTable
 
-On an unseen $10\times$ OOD rollout ($t \in [0, 25.0]$), the identified \texttt{dGENERIC} model preserves $|\Delta E|/|E_0| = \dgBenchFifteenOodDgErr{}$ and $\Delta S_n \ge -10^{-15}$ (Fig.~\ref{fig:fig3}(a)), whereas an unconstrained smooth MLP Neural ODE baseline trained on the exact same trajectories drifts in energy by \dgBenchFifteenOodNodeErr{} OOD. Furthermore, Fig.~\ref{fig:fig3}(b) shows how \texttt{fisher\_information\_svd} cleanly distinguishes the full-rank coupled experiment from a collinear/unobserved parameterization, explicitly flagging zero singular values and assigning infinite Cram\'er--Rao uncertainty to unidentifiable directions.
+Evaluated over a $10\times$ out-of-distribution rollout ($t \in [0, 25.0]$) from an unseen initial condition, the identified \texttt{dGENERIC} model preserves energy to \dgBenchFifteenOodDgErr{} and non-negative entropy increments (Fig.~\ref{fig:fig3}(a)), whereas an unconstrained MLP Neural ODE trained on identical trajectories drifts in energy by \dgBenchFifteenOodNodeErr{}. Figure~\ref{fig:fig3}(b) illustrates \texttt{fisher\_information\_svd} separating a well-posed multi-trajectory experiment from a collinear isothermal parameterization, explicitly flagging near-zero singular modes and reporting $\sigma_{\mathrm{CRB}} = \infty$ for unidentifiable parameters.
 
 \begin{figure*}[t]
   \centering
   \includegraphics[width=0.92\textwidth]{../benchmarks/figures/fig3_mori_zwanzig_ood_and_fim.pdf}
-  \caption{(a) $10\times$ out-of-distribution energy drift of IFT-identified \texttt{dGENERIC} vs.\ an unconstrained Neural ODE trained on identical noisy data. (b) Exact Gauss--Newton FIM singular value spectrum separating identifiable multi-trajectory experiments from collinear/unobserved parameterizations.}
+  \caption{(a) $10\times$ out-of-distribution energy drift of IFT-identified \texttt{dGENERIC} compared with an unconstrained Neural ODE trained on the same trajectories. (b) Singular-value spectrum of the exact Gauss--Newton Fisher Information Matrix distinguishing an identifiable experiment from a collinear isothermal design.}
   \label{fig:fig3}
 \end{figure*}
 
-\section{Scope Limitations and Maintenance Roadmap}
+\subsection{Execution Environment and Computational Cost}
 
-To maintain strict scientific transparency, \texttt{dGENERIC} v0.1 explicitly documents its empirical and architectural boundaries in \texttt{LIMITATIONS.md} and \texttt{docs/context/DECISIONS\_AND\_LIMITATIONS.md}:
+All certified benchmarks reported in Tables~\ref{tab:benchmark_summary}--\ref{tab:mz_recovery} and Figs.~\ref{fig:fig1}--\ref{fig:fig3} were executed on a 10-core Apple Silicon ARM64 CPU backend under Python \dgPythonVer{} and JAX \dgJaxVer{} in strict \texttt{float64}. Because JAX traces implicit Newton solves inside \texttt{lax.while\_loop} via XLA, first-call just-in-time compilation incurs an upfront latency of several seconds to tens of seconds on coupled continuum or 7D reacting-viscous systems (and during \texttt{jax.jacrev} FIM evaluation) before reaching steady-state execution speeds. For medium-to-large systems ($N > 256$), matrix-free \texttt{lineax} GMRES avoids $O(N^3)$ dense factorization overhead while preserving agreement with dense LU at the crossover ($N = 260$, Table~\ref{tab:benchmark_summary}).
+
+\section{Scope Limitations and Maintenance}
+
+Documenting where structural guarantees do not apply is essential for reliable scientific deployment. Six explicit scope boundaries govern \texttt{dGENERIC} v0.1:
 \begin{enumerate}
-  \item \textbf{Strict \texttt{float64} Precision:} Certified runs require CPU/CUDA \texttt{float64}; \texttt{float32}-only backends (including Apple Metal \texttt{jax-metal}) raise \texttt{PrecisionError}.
-  \item \textbf{Uniform Cartesian DEC Grids:} Built-in DEC operators support 1D/2D/3D uniform staggered grids with periodic, reflective, and open boundaries; curved unstructured tetrahedral meshes are out of v1.0 scope.
-  \item \textbf{Smooth / Moderate Continuum Regimes:} Discontinuous supersonic shock-capturing Riemann limiters preserving discrete entropy inequalities on unstructured meshes are outside v1.0 scope.
-  \item \textbf{Quasi-Poisson Brackets:} Projected skew operators enforcing $L\nabla S \equiv 0$ are honestly typed \texttt{is\_canonical\_jacobi = False}; Jacobi residuals are verified explicitly by \texttt{audit\_system}.
-  \item \textbf{Open Chemical Networks:} Detailed-balance-violating cycles are rejected as closed systems and must be modeled explicitly as chemostat \texttt{PortGenericSystem}s.
-  \item \textbf{Long-Horizon Chaotic Sensitivity \& Compilation Cost:} While IFT adjoints maintain $O(1)$ memory wrt \texttt{max\_newton\_iters}, chaotic trajectories with positive Lyapunov exponents remain exponentially sensitive over long horizons, and reverse-mode \texttt{jacrev} FIM evaluation through implicit \texttt{while\_loop} steps incurs first-call XLA CPU compilation latency prior to fast steady-state step execution.
+  \item \emph{Precision:} Double precision (\texttt{float64}) is mandatory; \texttt{float32}-only backends (including Apple Metal \texttt{jax-metal}) raise \texttt{PrecisionError}, restricting certified runs to \texttt{float64}-capable CPU or datacenter GPU backends.
+  \item \emph{Mesh Geometry:} \texttt{StaggeredDECComplex} supports 1D, 2D, and 3D uniform staggered Cartesian boxes with periodic, reflective, and open boundaries; curved unstructured tetrahedral meshes are not included in v0.1.
+  \item \emph{Flow Regimes:} Continuum modules target smooth viscous and resistive regimes and exclude supersonic shock-capturing Riemann limiters.
+  \item \emph{Quasi-Poisson Brackets:} Projected skew operators and staggered continuum advection brackets preserve $L = -L^\top$ and $L\nabla S \equiv 0$, but generally exhibit non-zero Jacobi residuals and are typed \texttt{is\_canonical\_jacobi = False}.
+  \item \emph{Open Chemical Cycles and Jump Noise:} Cycle-inconsistent chemical networks are blocked as closed systems and require chemostat port formulation, while stochastic integrators target Gaussian SDEs rather than Poisson chemical master jump noise.
+  \item \emph{Chaotic Adjoints:} Custom IFT adjoints maintain $O(1)$ memory with respect to Newton iterations, yet trajectories with positive Lyapunov exponents remain exponentially sensitive over arbitrarily long chaotic horizons.
 \end{enumerate}
 
-\textbf{Availability \& Maintenance:} \texttt{dGENERIC} is distributed under the permissive MIT license at \url{https://github.com/Mehardeep-Singh-GG/dgeneric} with deterministic \texttt{uv} lockfile reproducibility, runnable scripts (\texttt{examples/01..06}), a complete analytical/adversarial/baseline verification suite, and single-command regeneration of all certificates, figures, and manuscript tables via \texttt{uv run python benchmarks/reproduce\_paper.py}. Planned v0.2--v1.0 milestones include parallel multi-device sharded DEC ensembles and optional C++/CUDA custom kernels for large 3D fluctuating hydrodynamics grids.
+The codebase is distributed under the MIT license with deterministic \texttt{uv} dependency locking, automated \texttt{ruff} and \texttt{mypy {-}{-}strict} checks, 359 verification tests covering analytical identities, adversarial failure modes, and baseline comparisons, six terminal scripts in \texttt{examples/}, and five pre-executed Jupyter tutorials in \texttt{notebooks/}. Planned future releases focus on sharded multi-device DEC ensembles and optional custom kernels for large 3D fluctuating hydrodynamics grids.
 
-\begin{thebibliography}{12}
-\bibitem{sherrill2021chemical} C.~D.~Sherrill, D.~E.~Manolopoulos, T.~J.~Mart\'inez, M.~Ceriotti, and A.~Michaelides, ``Chemical physics software,'' \emph{J.\ Chem.\ Phys.} \textbf{155}, 010401 (2021).
-\bibitem{grmela1997dynamics} M.~Grmela and H.~C.~\"Ottinger, ``Dynamics and thermodynamics of complex fluids. I. Development of a general formalism,'' \emph{Phys.\ Rev.\ E} \textbf{56}, 6620 (1997).
-\bibitem{ottinger1997dynamics} H.~C.~\"Ottinger and M.~Grmela, ``Dynamics and thermodynamics of complex fluids. II. Illustrations of a general formalism,'' \emph{Phys.\ Rev.\ E} \textbf{56}, 6633 (1997).
-\bibitem{ottinger2005beyond} H.~C.~\"Ottinger, \emph{Beyond Equilibrium Thermodynamics} (Wiley, 2005).
-\bibitem{gonzalez1996time} O.~Gonzalez, ``Time integration and discrete Hamiltonian systems,'' \emph{J.\ Nonlinear Sci.} \textbf{6}, 449 (1996).
-\bibitem{desbrun2005discrete} M.~Desbrun, A.~N.~Hirani, M.~Leok, and J.~E.~Marsden, ``Discrete exterior calculus,'' arXiv:math/0508341 (2005).
-\bibitem{mielke2011formulation} A.~Mielke, ``Formulation of thermoelastic dissipative material behavior using GENERIC,'' \emph{Continuum Mech.\ Thermodyn.} \textbf{23}, 233 (2011).
-\bibitem{ramirez2013irreversible} H.~Ram\'irez, B.~Maschke, and D.~Sbarbaro, ``Irreversible port-Hamiltonian systems: A general formulation of irreversible processes with application to the CSTR,'' \emph{Chem.\ Eng.\ Sci.} \textbf{89}, 223--234 (2013).
-\bibitem{delong2013temporal} S.~Delong, B.~E.~Griffith, E.~Vanden-Eijnden, and A.~Donev, ``Temporal integrators for fluctuating hydrodynamics,'' \emph{Phys.\ Rev.\ E} \textbf{87}, 033302 (2013).
-\bibitem{delong2014brownian} S.~Delong, Y.~Sun, B.~E.~Griffith, E.~Vanden-Eijnden, and A.~Donev, ``Multiscale temporal integrators for fluctuating hydrodynamics,'' \emph{Phys.\ Rev.\ E} \textbf{90}, 063312 (2014).
-\bibitem{shang2020structure} X.~Shang and H.~C.~\"Ottinger, ``Structure-preserving integrators for dissipative systems based on reversible--irreversible splitting,'' \emph{Proc.\ R.\ Soc.\ A} \textbf{476}, 20190446 (2020).
-\bibitem{morrison2024inclusive} P.~J.~Morrison and M.~H.~Updike, ``Inclusive curvaturelike framework for describing dissipation: Metriplectic 4-bracket dynamics,'' \emph{Phys.\ Rev.\ E} \textbf{109}, 045202 (2024).
-\end{thebibliography}
+\begin{acknowledgments}
+The author thanks Sri Chaitanya Educational Institutions, Chandigarh, for institutional support during the development of \texttt{dGENERIC}.
+\end{acknowledgments}
+
+\section*{Author Declarations}
+
+\subsection*{Conflict of Interest}
+The author has no conflicts to disclose.
+
+\subsection*{Author Contributions}
+\textbf{Mehardeep Singh:} Conceptualization (lead); Methodology (lead); Software (lead); Validation (lead); Formal analysis (lead); Visualization (lead); Writing -- original draft (lead); Writing -- review \& editing (lead).
+
+\section*{Data Availability}
+The complete source code, automated test suite, signed JSON benchmark certificates, pre-executed Jupyter tutorials, and the reproduction script (\texttt{benchmarks/reproduce\_paper.py}) that programmatically regenerates all quantitative metrics, tables, and figures in this manuscript are openly available under the MIT license at \url{https://github.com/Mehardeep-Singh-GG/dgeneric}. % Archival Zenodo DOI for v0.1.0 to be inserted upon release archiving.
+
+\bibliography{references}
 
 \end{document}

@@ -1,0 +1,62 @@
+\documentclass[10pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=0.8in]{geometry}
+\usepackage{hyperref}
+
+\pagestyle{empty}
+
+\begin{document}
+
+\noindent\textbf{Mehardeep Singh}\\
+Sri Chaitanya Educational Institutions, Chandigarh, India\\
+ORCID: \url{https://orcid.org/0009-0002-0044-0236}\\
+% Email: your-corresponding-email@domain.com
+Code Repository: \url{https://github.com/Mehardeep-Singh-GG/dgeneric}
+
+\vspace{0.8em}
+\noindent\today
+
+\vspace{0.8em}
+\noindent The Editors\\
+\textit{The Journal of Chemical Physics}\\
+AIP Publishing
+
+\vspace{0.8em}
+\noindent\textbf{Subject:} Submission to the \textit{Chemical Physics Software} section: ``dGENERIC: Differentiable, Thermodynamically Certified Multiphysics and Fluctuating Hydrodynamics in JAX''
+
+\vspace{0.7em}
+\noindent Dear Editors,
+
+\vspace{0.5em}
+\noindent I am pleased to submit the accompanying manuscript, \textit{``dGENERIC: Differentiable, Thermodynamically Certified Multiphysics and Fluctuating Hydrodynamics in JAX,''} for consideration under the \textbf{Chemical Physics Software} section of \textit{The Journal of Chemical Physics} (Sherrill \textit{et al.}, \textit{J.\ Chem.\ Phys.} \textbf{155}, 010401, 2021).
+
+\vspace{0.5em}
+\noindent Current differentiable simulation and physics-informed machine-learning tools in JAX or PyTorch rarely bridge non-equilibrium chemical thermodynamics, discrete exterior calculus for continuum transport, fluctuating hydrodynamics, and exact reverse-mode sensitivities within a single framework. Unconstrained neural ODEs or explicit steppers routinely drift in energy, violate the Second Law outside short training windows, fail Wegscheider--Lewis detailed-balance checks, or omit the $k_B \nabla \cdot M$ It\^o drift required for equilibrium sampling when mobilities depend on state.
+
+\vspace{0.5em}
+\noindent \texttt{dGENERIC} resolves these issues by enforcing exact energy conservation (or open port power balance), entropy monotonicity, strict positivity of concentrations and densities, topological coboundary exactness ($d_1 d_0 \equiv 0$), and discrete Fluctuation--Dissipation Theorem balance by algebraic and geometric construction in IEEE-754 \texttt{float64}. Key software contributions relevant to chemical physics include: (i) automated Wegscheider--Lewis cycle verification, non-ideal regular-solution mixtures, Mielke $\cosh$ dissipation potentials, and Butler--Volmer electrochemistry; (ii) staggered DEC formulations of compressible Navier--Stokes, viscoelastic fluids, Nernst--Planck--Poisson cells, and divergence-free 2D resistive MHD; (iii) $O(1)$-memory Implicit Function Theorem (\texttt{jax.custom\_vjp}) adjoints supporting dense LU and matrix-free GMRES; and (iv) coupled Mori--Zwanzig parameter identification paired with Gauss--Newton Fisher Information SVD identifiability diagnostics.
+
+\vspace{0.5em}
+\noindent Consistent with the \textit{Chemical Physics Software} guidelines, \texttt{dGENERIC} (v0.1.0) is released under the permissive MIT license with a 359-test verification suite, five executed Jupyter tutorials, six runnable scripts, and single-command regeneration of all tables and figures from SHA-256-signed JSON certificates. This manuscript has not been published previously and is not under consideration elsewhere, and I have no conflicts of interest to disclose.
+
+\vspace{0.6em}
+\noindent Suggested referees familiar with non-equilibrium thermodynamics, fluctuating hydrodynamics, and differentiable simulation (optional---for editorial consideration):
+\begin{itemize}\setlength\itemsep{0.15em}\setlength\parskip{0em}
+  \item Prof.\ Hans Christian \"Ottinger (ETH Z\"urich) --- GENERIC formalism and geometric integrators.
+  \item Prof.\ Aleksandar Donev (Courant Institute, NYU) --- fluctuating hydrodynamics and discrete-FDT schemes.
+  \item Prof.\ Alexander Mielke (WIAS Berlin) --- generalized gradient/GENERIC structures for reaction kinetics.
+  \item Prof.\ Philip J.\ Morrison (UT Austin) --- metriplectic 4-bracket dynamics.
+  \item Dr.\ Samuel S.\ Schoenholz (Google DeepMind) --- differentiable physics in JAX.
+\end{itemize}
+
+\vspace{0.5em}
+\noindent Thank you for your time and consideration.
+
+\vspace{0.8em}
+\noindent Sincerely,\\[0.3em]
+\textbf{Mehardeep Singh}\\
+Sri Chaitanya Educational Institutions, Chandigarh, India
+
+\end{document}

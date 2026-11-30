@@ -10,7 +10,7 @@ readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
 authors = [
-  { name = "dGENERIC Contributors" },
+  { name = "Mehardeep Singh" },
 ]
 keywords = ["GENERIC", "metriplectic", "thermodynamics", "DEC", "fluctuating-hydrodynamics", "jax"]
 classifiers = [

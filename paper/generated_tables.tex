@@ -58,49 +58,45 @@
 
 \newcommand{\dgBenchmarkSummaryTable}{
 \begin{table*}[t]
-\centering
-\caption{Certified verification suite across all 15 \texttt{MATH\_SPEC} benchmarks in strict IEEE-754 \texttt{float64}. Every numeric cell is auto-generated from SHA-256-verified JSON certificates in \texttt{benchmarks/results/}.}
+\caption{Quantitative verification suite executed in IEEE-754 \texttt{float64}. Each entry is generated from SHA-256-verified JSON certificates in \texttt{benchmarks/results/}.}
 \label{tab:benchmark_summary}
-\footnotesize
+\begin{ruledtabular}
 \begin{tabular}{rlll}
-\hline
 \# & Benchmark & Measured Metric & Status \\
 \hline
-1 & Discrete Gradients (Gonzalez/AVF/Itoh--Abe) & $\max |\bar{\nabla}F^\top \Delta z - \Delta F| = \ensuremath{2.34 \times 10^{-15}}$ & \textbf{PASS} \\
-2 & $SO(3)$ Degeneracy \& Jacobi ($M_4$) & $\|M g_E\|_\infty = \ensuremath{5.28 \times 10^{-21}}$, Jacobi $= 0.0$ & \textbf{PASS} \\
-3 & Closed DG Rollout ($\Delta t = 1.0$) & $|\Delta E|/|E_0| = \ensuremath{8.15 \times 10^{-16}}$ (RK4: $\ensuremath{2.20 \times 10^{-3}}$) & \textbf{PASS} \\
-4 & Open Port-GENERIC ($\Delta t = 1.0$) & Port balance err $= \ensuremath{5.40 \times 10^{-16}}$ & \textbf{PASS} \\
-5 & IFT \texttt{custom\_vjp} Adjoints (incl.\ GMRES $N=260$) & DG err $= \ensuremath{4.62 \times 10^{-12}}$, GMRES $= 0.0$ & \textbf{PASS} \\
-6 & Regular-Solution Chemistry (10 decades) & RHS err $= \ensuremath{5.11 \times 10^{-16}}$, $K_{\mathrm{eq}}$ err $= \ensuremath{3.72 \times 10^{-14}}$ & \textbf{PASS} \\
-7 & 2D Butler--Volmer + PNP Electrolyte Cell & Gauss $= \ensuremath{7.99 \times 10^{-15}}$, port $= \ensuremath{7.29 \times 10^{-17}}$ & \textbf{PASS} \\
-8 & 3D Staggered DEC Complex (all BCs) & $\|d_1 d_0\|_\infty = \ensuremath{8.88 \times 10^{-16}}$, adj $= \ensuremath{4.78 \times 10^{-15}}$ & \textbf{PASS} \\
-9 & Compressible Thermo-NS \& Poiseuille & Euler $O(h^{1.96})$, $|\Delta E|/|E_0| = \ensuremath{4.48 \times 10^{-16}}$ & \textbf{PASS} \\
-10 & 2D Resistive MHD ($\Delta t = 0.2$) & $\|\nabla_h \cdot \mathbf{B}\|_\infty = \ensuremath{2.78 \times 10^{-16}}$, $|\Delta E|/|E_0| = \ensuremath{4.06 \times 10^{-16}}$ & \textbf{PASS} \\
-11 & Multiplicative Double-Well ($N_{\mathrm{ens}}=10^4$) & KS $p = 0.9914$ (no-$\nabla\cdot M$: $\ensuremath{1.99 \times 10^{-19}}$) & \textbf{PASS} \\
-12 & Equilibrium $S(k)$ ($\mathrm{CFL}=4.0$) & $\max |z| = 1.274$, $|\Delta E| = \ensuremath{2.62 \times 10^{-14}}$ & \textbf{PASS} \\
-13 & Giant Fluctuations ($S_{\mathrm{neq}}\propto k^\alpha$) & $\alpha = -4.003$ ($R^2=0.99997$) & \textbf{PASS} \\
-14 & Jarzynski \& Crooks ($\Delta F_{\mathrm{ex}}=-0.4039$) & $\Delta F_{\mathrm{JF}}=-0.4164$, $\Delta F_{\mathrm{BAR}}=-0.4122$ & \textbf{PASS} \\
-15 & Coupled MZ Inference + $10\times$ OOD + FIM & $|\Delta E|/|E_0| = \ensuremath{1.01 \times 10^{-15}}$ (NODE: $\ensuremath{7.63 \times 10^{-1}}$) & \textbf{PASS} \\
-\hline
+1 & Discrete Gradients (Gonzalez/AVF/Itoh--Abe) & $\max |\bar{\nabla}F^\top \Delta z - \Delta F| = \ensuremath{2.34 \times 10^{-15}}$ & PASS \\
+2 & $SO(3)$ Degeneracy \& Jacobi ($M_4$) & $\|M g_E\|_\infty = \ensuremath{5.28 \times 10^{-21}}$, Jacobi $= 0.0$ & PASS \\
+3 & Closed DG Rollout ($\Delta t = 1.0$) & $|\Delta E|/|E_0| = \ensuremath{8.15 \times 10^{-16}}$ (RK4: $\ensuremath{2.20 \times 10^{-3}}$) & PASS \\
+4 & Open Port-GENERIC ($\Delta t = 1.0$) & Port balance err $= \ensuremath{5.40 \times 10^{-16}}$ & PASS \\
+5 & IFT \texttt{custom\_vjp} Adjoints (incl.\ GMRES $N=260$) & DG err $= \ensuremath{4.62 \times 10^{-12}}$, GMRES $= 0.0$ & PASS \\
+6 & Regular-Solution Chemistry (10 decades) & RHS err $= \ensuremath{5.11 \times 10^{-16}}$, $K_{\mathrm{eq}}$ err $= \ensuremath{3.72 \times 10^{-14}}$ & PASS \\
+7 & 2D Butler--Volmer + PNP Electrolyte Cell & Gauss $= \ensuremath{7.99 \times 10^{-15}}$, port $= \ensuremath{7.29 \times 10^{-17}}$ & PASS \\
+8 & 3D Staggered DEC Complex (all BCs) & $\|d_1 d_0\|_\infty = \ensuremath{8.88 \times 10^{-16}}$, adj $= \ensuremath{4.78 \times 10^{-15}}$ & PASS \\
+9 & Compressible Thermo-NS \& Poiseuille & Euler $O(h^{1.96})$, $|\Delta E|/|E_0| = \ensuremath{4.48 \times 10^{-16}}$ & PASS \\
+10 & 2D Resistive MHD ($\Delta t = 0.2$) & $\|\nabla_h \cdot \mathbf{B}\|_\infty = \ensuremath{2.78 \times 10^{-16}}$, $|\Delta E|/|E_0| = \ensuremath{4.06 \times 10^{-16}}$ & PASS \\
+11 & Multiplicative Double-Well ($N_{\mathrm{ens}}=10^4$) & KS $p = 0.9914$ (no-$\nabla\cdot M$: $\ensuremath{1.99 \times 10^{-19}}$) & PASS \\
+12 & Equilibrium $S(k)$ ($\mathrm{CFL}=4.0$) & $\max |z| = 1.274$, $|\Delta E| = \ensuremath{2.62 \times 10^{-14}}$ & PASS \\
+13 & Giant Fluctuations ($S_{\mathrm{neq}}\propto k^\alpha$) & $\alpha = -4.003$ ($R^2=0.99997$) & PASS \\
+14 & Jarzynski \& Crooks ($\Delta F_{\mathrm{ex}}=-0.4039$) & $\Delta F_{\mathrm{JF}}=-0.4164$, $\Delta F_{\mathrm{BAR}}=-0.4122$ & PASS \\
+15 & Coupled MZ Inference + $10\times$ OOD + FIM & $|\Delta E|/|E_0| = \ensuremath{1.01 \times 10^{-15}}$ (NODE: $\ensuremath{7.63 \times 10^{-1}}$) & PASS \\
 \end{tabular}
+\end{ruledtabular}
 \end{table*}
 }
 
 \newcommand{\dgMzParameterTable}{
 \begin{table*}[t]
-\centering
-\caption{Coupled thermodynamic parameter recovery from noisy trajectories ($\sigma=2.5\times 10^{-3}$) via IFT adjoints and Gauss--Newton FIM Cram\'er--Rao uncertainty bounds (\texttt{bench\_15}).}
+\caption{Coupled thermodynamic parameter recovery from noisy trajectories ($\sigma=2.5\times 10^{-3}$) via IFT adjoints and Gauss--Newton Fisher information Cram\'er--Rao bounds.}
 \label{tab:mz_recovery}
-\small
+\begin{ruledtabular}
 \begin{tabular}{lllll}
-\hline
 Parameter & True Value & Recovered Value & Log-Scale CRB ($1\sigma$) & $|\hat{\theta}-\theta^*|/\sigma_{\mathrm{CRB}}$ \\
 \hline
 $E_{a,1}$ (Reaction 1) & 2.2000 & 2.2016 & \ensuremath{6.38 \times 10^{-4}} & 1.16 \\
 $E_{a,2}$ (Reaction 2) & 3.1000 & 3.1019 & \ensuremath{1.06 \times 10^{-3}} & 0.59 \\
 $\mu$ (Shear viscosity) & 0.6500 & 0.6527 & \ensuremath{1.59 \times 10^{-3}} & 2.58 \\
 $\kappa$ (Thermal cond.) & 0.4500 & 0.4507 & \ensuremath{1.45 \times 10^{-3}} & 1.07 \\
-\hline
 \end{tabular}
+\end{ruledtabular}
 \end{table*}
 }
