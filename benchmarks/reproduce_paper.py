@@ -170,6 +170,7 @@ def _plot_fig2_stochastic_fdt(certs: dict[str, Certificate], figures_dir: Path) 
     ax1.set_xlabel(r"State $x$")
     ax1.set_ylabel(r"Stationary PDF $\rho_{\mathrm{eq}}(x)$")
     ax1.set_title(r"(a) Multiplicative Double-Well ($N_{\mathrm{ens}}=10{,}000$)")
+    ax1.set_ylim(-0.015, 0.52)
     ax1.legend(loc="upper right", frameon=True)
 
     # (b) Equilibrium S(k) at CFL=4.0
@@ -207,6 +208,7 @@ def _plot_fig2_stochastic_fdt(certs: dict[str, Certificate], figures_dir: Path) 
     ax4.set_xlabel(r"Work $W$")
     ax4.set_ylabel(r"Probability density")
     ax4.set_title(r"(d) Crooks Fluctuation Theorem ($N_{\mathrm{ens}}=8{,}000$)")
+    ax4.set_ylim(0.0, 0.78)
     ax4.legend(loc="upper left", frameon=True)
 
     fig.tight_layout()
