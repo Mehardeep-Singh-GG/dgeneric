@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Generator
 
 import pytest
 
@@ -29,3 +30,19 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 
     ordered = sorted(items, key=lambda item: item.nodeid)
     items[:] = [item for i, item in enumerate(ordered) if i % total == idx]
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(
+    item: pytest.Item, call: pytest.CallInfo[object]
+) -> Generator[None, pytest.TestReport, None]:
+    """Emit concise GitHub Actions error annotations on test failures."""
+    del call
+    outcome = yield
+    rep = outcome.get_result()
+    if os.environ.get("GITHUB_ACTIONS") == "true" and rep.when == "call" and rep.failed:
+        path_str, lineno, _ = item.location
+        line_num = (lineno + 1) if lineno is not None else 1
+        msg = str(rep.longreprtext).splitlines()[-1] if hasattr(rep, "longreprtext") else "failed"
+        safe_msg = f"{item.nodeid} - {msg}".replace("%", "%25").replace("\r", "").replace("\n", " ")
+        print(f"::error file={path_str},line={line_num}::{safe_msg[:300]}")

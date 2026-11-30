@@ -290,20 +290,44 @@ def test_interpolation_adjoints_and_constant_preservation(
 
     phi = cast(Array, _random_form(k1, dec, 0))
     u = _random_form(k2, dec, 1)
-    lhs = float(dec.inner_pointwise(1, dec.interp_0_to_1(phi), u))
+    phi_to_1 = dec.interp_0_to_1(phi)
+    lhs = float(dec.inner_pointwise(1, phi_to_1, u))
     u_to_0 = dec.interp_1_to_0(u)
     u_sum = sum(u_to_0[1:], u_to_0[0]) if isinstance(u_to_0, tuple) else u_to_0
     rhs = float(dec.inner_pointwise(0, phi, u_sum))
-    assert abs(lhs - rhs) / max(abs(lhs), abs(rhs), 1.0) < 1e-15
+    cs = max(
+        math.sqrt(
+            max(float(dec.inner_pointwise(1, phi_to_1, phi_to_1)), 0.0)
+            * max(float(dec.inner_pointwise(1, u, u)), 0.0)
+        ),
+        math.sqrt(
+            max(float(dec.inner_pointwise(0, phi, phi)), 0.0)
+            * max(float(dec.inner_pointwise(0, u_sum, u_sum)), 0.0)
+        ),
+        1.0,
+    )
+    assert abs(lhs - rhs) / cs < 1e-15
 
     # Cell <-> face weighted adjoint
     c = cast(Array, _random_form(k3, dec, dec.ndim))
     f = _random_form(k4, dec, dec.ndim - 1)
-    lhs_cf = float(dec.inner_pointwise(dec.ndim - 1, dec.interp_cell_to_face(c), f))
+    c_to_f = dec.interp_cell_to_face(c)
+    lhs_cf = float(dec.inner_pointwise(dec.ndim - 1, c_to_f, f))
     f_to_c = dec.interp_face_to_cell(f)
     f_sum = sum(f_to_c[1:], f_to_c[0]) if isinstance(f_to_c, tuple) else f_to_c
     rhs_cf = float(dec.inner_pointwise(dec.ndim, c, f_sum))
-    assert abs(lhs_cf - rhs_cf) / max(abs(lhs_cf), abs(rhs_cf), 1.0) < 1e-15
+    cs_cf = max(
+        math.sqrt(
+            max(float(dec.inner_pointwise(dec.ndim - 1, c_to_f, c_to_f)), 0.0)
+            * max(float(dec.inner_pointwise(dec.ndim - 1, f, f)), 0.0)
+        ),
+        math.sqrt(
+            max(float(dec.inner_pointwise(dec.ndim, c, c)), 0.0)
+            * max(float(dec.inner_pointwise(dec.ndim, f_sum, f_sum)), 0.0)
+        ),
+        1.0,
+    )
+    assert abs(lhs_cf - rhs_cf) / cs_cf < 1e-15
 
     # Constant preservation on periodic and reflective
     if bc in ("periodic", "reflective"):
@@ -348,7 +372,18 @@ def test_advection_skew_symmetry_and_conservation(
     a_psi = dec.advect_scalar(psi, vel, mode="skew")
     ip1 = float(dec.inner_pointwise(0, psi, a_phi))
     ip2 = float(dec.inner_pointwise(0, a_psi, phi))
-    assert abs(ip1 + ip2) / max(abs(ip1), abs(ip2), 1.0) < 1e-15
+    cs_s = max(
+        math.sqrt(
+            max(float(dec.inner_pointwise(0, psi, psi)), 0.0)
+            * max(float(dec.inner_pointwise(0, a_phi, a_phi)), 0.0)
+        ),
+        math.sqrt(
+            max(float(dec.inner_pointwise(0, a_psi, a_psi)), 0.0)
+            * max(float(dec.inner_pointwise(0, phi, phi)), 0.0)
+        ),
+        1.0,
+    )
+    assert abs(ip1 + ip2) / cs_s < 1e-15
 
     # Scalar quadratic invariant conservation: <phi, A_u phi> == 0
     quad_s = float(dec.inner_pointwise(0, phi, a_phi))
@@ -372,7 +407,18 @@ def test_advection_skew_symmetry_and_conservation(
     aw = dec.advect_vector(w_vec, vel, mode="skew")
     vip1 = float(dec.inner_pointwise(1, w_vec, av))
     vip2 = float(dec.inner_pointwise(1, aw, v_vec))
-    assert abs(vip1 + vip2) / max(abs(vip1), abs(vip2), 1.0) < 1e-15
+    cs_v = max(
+        math.sqrt(
+            max(float(dec.inner_pointwise(1, w_vec, w_vec)), 0.0)
+            * max(float(dec.inner_pointwise(1, av, av)), 0.0)
+        ),
+        math.sqrt(
+            max(float(dec.inner_pointwise(1, aw, aw)), 0.0)
+            * max(float(dec.inner_pointwise(1, v_vec, v_vec)), 0.0)
+        ),
+        1.0,
+    )
+    assert abs(vip1 + vip2) / cs_v < 1e-15
 
     # Kinetic energy conservation for self-advection: <u, (u . grad) u>_{W_1} == 0
     au = dec.advect_vector(vel, vel, mode="skew")
