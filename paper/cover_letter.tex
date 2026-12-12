@@ -9,10 +9,10 @@
 
 \begin{document}
 
-\noindent\textbf{Mehardeep Singh}\\
-Sri Chaitanya Educational Institutions, Chandigarh, India\\
-ORCID: \url{https://orcid.org/0009-0002-0044-0236}\\
-% Email: your-corresponding-email@domain.com
+\noindent\textbf{Mehardeep Singh} (\texttt{mehardeep.sim@gmail.com}, ORCID: \url{https://orcid.org/0009-0002-0044-0236})\\
+Sri Chaitanya Educational Institutions, Chandigarh, India\\[0.25em]
+\textbf{Gurarpit Singh} (\texttt{gurarpit.sml@gmail.com})\\
+Vivekananda Institute of Professional Studies (VIPS), GGSIPU, Delhi, India\\[0.25em]
 Code Repository: \url{https://github.com/Mehardeep-Singh-GG/dgeneric}\\
 Zenodo Archive (\texttt{v0.1.0}): \url{https://doi.org/10.5281/zenodo.24672349}
 
@@ -31,7 +31,7 @@ AIP Publishing
 \noindent Dear Editors,
 
 \vspace{0.5em}
-\noindent I am pleased to submit the accompanying manuscript, \textit{``dGENERIC: Differentiable, Thermodynamically Certified Multiphysics and Fluctuating Hydrodynamics in JAX,''} for consideration under the \textbf{Chemical Physics Software} section of \textit{The Journal of Chemical Physics} (Sherrill \textit{et al.}, \textit{J.\ Chem.\ Phys.} \textbf{155}, 010401, 2021).
+\noindent We are pleased to submit the accompanying manuscript, \textit{``dGENERIC: Differentiable, Thermodynamically Certified Multiphysics and Fluctuating Hydrodynamics in JAX,''} for consideration under the \textbf{Chemical Physics Software} section of \textit{The Journal of Chemical Physics} (Sherrill \textit{et al.}, \textit{J.\ Chem.\ Phys.} \textbf{155}, 010401, 2021).
 
 \vspace{0.5em}
 \noindent Current differentiable simulation and physics-informed machine-learning tools in JAX or PyTorch rarely bridge non-equilibrium chemical thermodynamics, discrete exterior calculus for continuum transport, fluctuating hydrodynamics, and exact reverse-mode sensitivities within a single framework. Unconstrained neural ODEs or explicit steppers routinely drift in energy, violate the Second Law outside short training windows, fail Wegscheider--Lewis detailed-balance checks, or omit the $k_B \nabla \cdot M$ It\^o drift required for equilibrium sampling when mobilities depend on state.
@@ -40,7 +40,7 @@ AIP Publishing
 \noindent \texttt{dGENERIC} resolves these issues by enforcing exact energy conservation (or open port power balance), entropy monotonicity, strict positivity of concentrations and densities, topological coboundary exactness ($d_1 d_0 \equiv 0$), and discrete Fluctuation--Dissipation Theorem balance by algebraic and geometric construction in IEEE-754 \texttt{float64}. Key software contributions relevant to chemical physics include: (i) automated Wegscheider--Lewis cycle verification, non-ideal regular-solution mixtures, Mielke $\cosh$ dissipation potentials, and Butler--Volmer electrochemistry; (ii) staggered DEC formulations of compressible Navier--Stokes, viscoelastic fluids, Nernst--Planck--Poisson cells, and divergence-free 2D resistive MHD; (iii) $O(1)$-memory Implicit Function Theorem (\texttt{jax.custom\_vjp}) adjoints supporting dense LU and matrix-free GMRES; and (iv) coupled Mori--Zwanzig parameter identification paired with Gauss--Newton Fisher Information SVD identifiability diagnostics.
 
 \vspace{0.5em}
-\noindent Consistent with the \textit{Chemical Physics Software} guidelines, \texttt{dGENERIC} (\texttt{v0.1.0}) is released under the permissive MIT license with a 359-test verification suite, five executed Jupyter tutorials, six runnable scripts, and single-command regeneration of all tables and figures from SHA-256-signed JSON certificates, and is permanently archived on Zenodo under DOI \url{https://doi.org/10.5281/zenodo.24672349}. This manuscript has not been published previously and is not under consideration elsewhere, and I have no conflicts of interest to disclose.
+\noindent Consistent with the \textit{Chemical Physics Software} guidelines, \texttt{dGENERIC} (\texttt{v0.1.0}) is released under the permissive MIT license with a 359-test verification suite, five executed Jupyter tutorials, six runnable scripts, and single-command regeneration of all tables and figures from SHA-256-signed JSON certificates, and is permanently archived on Zenodo under DOI \url{https://doi.org/10.5281/zenodo.24672349}. This manuscript has not been published previously and is not under consideration elsewhere, and the authors have no conflicts of interest to disclose.
 
 \vspace{0.6em}
 \noindent Suggested referees familiar with non-equilibrium thermodynamics, fluctuating hydrodynamics, and differentiable simulation (optional---for editorial consideration):
@@ -56,8 +56,16 @@ AIP Publishing
 \noindent Thank you for your time and consideration.
 
 \vspace{0.8em}
-\noindent Sincerely,\\[0.3em]
+\noindent Sincerely,\\[0.4em]
+\begin{minipage}[t]{0.48\textwidth}
 \textbf{Mehardeep Singh}\\
-Sri Chaitanya Educational Institutions, Chandigarh, India
+Sri Chaitanya Educational Institutions\\
+Chandigarh, India
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}
+\textbf{Gurarpit Singh}\\
+Vivekananda Institute of Professional Studies (VIPS)\\
+GGSIPU, Delhi, India
+\end{minipage}
 
 \end{document}

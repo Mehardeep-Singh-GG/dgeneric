@@ -1,78 +1,125 @@
 # Step-by-Step Submission Guide: *The Journal of Chemical Physics* (*Chemical Physics Software*)
 
-Follow these steps in exact order to submit `dGENERIC` cleanly to **The Journal of Chemical Physics (JCP)** under its **Chemical Physics Software** section.
+Follow these steps in exact order to verify, archive, and submit `dGENERIC` cleanly to **The Journal of Chemical Physics (JCP)** under its **Chemical Physics Software** section.
 
 ---
 
-## Step 1: Quick Pre-Submission Checks (10 minutes)
+## Current Project Status & Canonical Links
 
-1. **Add your corresponding email address**
-   - In [`manuscript.tex`](manuscript.tex), uncomment and fill in `\email{your-email@domain.com}` right below `\homepage{https://orcid.org/0009-0002-0044-0236}`.
-   - Do the same in [`cover_letter.tex`](cover_letter.tex) (and optionally [`pyproject.toml`](../pyproject.toml) / [`CITATION.cff`](../CITATION.cff)), then recompile both PDFs:
-     ```bash
-     cd paper
-     tectonic manuscript.tex
-     tectonic cover_letter.tex
-     ```
-2. **Verify GitHub Actions CI & one Colab notebook**
-   - Open `https://github.com/Mehardeep-Singh-GG/dgeneric/actions` and confirm the latest CI run (`ruff`, `mypy --strict`, `pytest`) is green.
-   - Click one **Open in Colab** badge in [`../notebooks/README.md`](../notebooks/README.md) (for example, Notebook 01) and run all cells once to verify outside users can install and run `dGENERIC` cleanly.
-3. **Read [`manuscript.pdf`](manuscript.pdf) cover-to-cover**
-   - Confirm you are comfortable defending every equation, table entry, benchmark limitation, and reference if a referee questions it.
+- **GitHub Repository (Public):** `https://github.com/Mehardeep-Singh-GG/dgeneric`
+- **GitHub Actions CI:** `https://github.com/Mehardeep-Singh-GG/dgeneric/actions` (14/14 jobs: `ruff`, `mypy --strict`, 12 parallel `pytest` shards covering all 359 verification tests in strict IEEE-754 `float64`, plus certificate verification)
+- **Zenodo Archive (`v0.1.0`):** `https://zenodo.org/records/24672349`
+- **Permanent Zenodo DOI:** `https://doi.org/10.5281/zenodo.24672349`
+- **Interactive Tutorials:** `https://github.com/Mehardeep-Singh-GG/dgeneric/tree/main/notebooks` (five pre-executed Jupyter notebooks with Colab badges in `notebooks/README.md`)
 
 ---
 
-## Step 2: Archive Release `v0.1.0` & Mint a Permanent Zenodo DOI (10 minutes)
+## Verified Co-Author Metadata
 
-JCP *Chemical Physics Software* expects an immutable, citable snapshot of the exact code described in the paper (not just a moving `main` branch).
-
-1. Go to [https://zenodo.org](https://zenodo.org) and sign in with your **GitHub** account.
-2. Open **GitHub** settings inside Zenodo (`Account -> GitHub`) and toggle **ON** the repository `Mehardeep-Singh-GG/dgeneric`.
-3. On GitHub (`https://github.com/Mehardeep-Singh-GG/dgeneric/releases/new`):
-   - **Tag version:** `v0.1.0`
-   - **Target:** `main`
-   - **Release title:** `dGENERIC v0.1.0`
-   - Click **Publish release**.
-4. Wait ~1 minute and refresh Zenodo to copy the minted **Concept/Version DOI** (e.g., `10.5281/zenodo.XXXXXXX`).
-5. Paste that DOI into:
-   - [`manuscript.tex`](manuscript.tex) in the `Data Availability` section (replacing the `% Archival Zenodo DOI...` comment), and recompile `manuscript.pdf`.
-   - [`../CITATION.cff`](../CITATION.cff) (`doi: "10.5281/zenodo.XXXXXXX"`) and [`../README.md`](../README.md) (optional Zenodo badge).
+| Role | Full Name | Email | Affiliation | ORCID | GitHub |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Corresponding / First Author | Mehardeep Singh | `mehardeep.sim@gmail.com` | Sri Chaitanya Educational Institutions, Chandigarh, India | `0009-0002-0044-0236` (`https://orcid.org/0009-0002-0044-0236`) | `Mehardeep-Singh-GG` |
+| Co-Author | Gurarpit Singh | `gurarpit.sml@gmail.com` | Vivekananda Institute of Professional Studies (VIPS), GGSIPU, Delhi, India | *(Add ORCID if registered)* | `gurarpitzz` |
 
 ---
 
-## Step 3: Post Preprint on arXiv *(Recommended before or alongside JCP)*
+## Handoff & Submission Protocol for Co-Author Gurarpit Singh & His AI Agent
 
-1. In `paper/`, ensure your manuscript compiles as standalone TeX + `.bbl` + figures (or upload `manuscript.tex`, `references.bib`, `generated_tables.tex`, `cover_letter.tex` exclusion—do **not** upload `cover_letter.*` to arXiv—and `../benchmarks/figures/fig1..fig3.pdf`).
-   - Note: arXiv prefers figures in the same directory or relative subfolder inside the submission tarball, so if uploading source files to arXiv, copy `fig1_conservation_and_baselines.pdf`, `fig2_stochastic_fdt_and_fluctuations.pdf`, and `fig3_mori_zwanzig_ood_and_fim.pdf` beside `manuscript.tex` and adjust the `\includegraphics` paths accordingly in a temporary export folder.
-2. Choose primary category **`physics.comp-ph`** (Computational Physics) and cross-list **`physics.chem-ph`** (Chemical Physics).
-3. Put the GitHub link (`https://github.com/Mehardeep-Singh-GG/dgeneric`) and Zenodo DOI in the arXiv **Comments** field.
+If Gurarpit or an AI assistant/agent on his machine is preparing or performing the submission steps, follow this exact checklist.
+
+> **Human-in-the-Loop Rule for Agents:** An AI agent may clone, test, verify SHA-256 certificates, recompile LaTeX, prepare the arXiv source tarball, and stage/verify all form fields, **but MUST pause for explicit human co-author sign-off immediately before clicking final submission on arXiv or JCP Peer X-Press**.
+
+### Phase A: Pre-Submit Co-Author & Zenodo Metadata Alignment (5–10 minutes)
+
+1. **ORCID & CRediT Confirmation (Gurarpit):**
+   - If Gurarpit has an ORCID, add `\homepage{https://orcid.org/<YOUR-ORCID>}` right below `\author{Gurarpit Singh}` in [`manuscript.tex`](manuscript.tex) and under his entry in [`../CITATION.cff`](../CITATION.cff), then recompile `manuscript.pdf`.
+   - Confirm Gurarpit's CRediT Author Contributions wording in `\subsection*{Author Contributions}` of [`manuscript.tex`](manuscript.tex).
+2. **Update Zenodo Creators Metadata (Mehardeep):**
+   - Because release `v0.1.0` (`10.5281/zenodo.24672349`) was minted before Gurarpit was added to `CITATION.cff`, Mehardeep should open `https://zenodo.org/records/24672349` → click **Edit** → add **Gurarpit Singh** (`Vivekananda Institute of Professional Studies (VIPS), GGSIPU, Delhi, India`) to **Creators** → **Publish** the metadata update (this keeps DOI `10.5281/zenodo.24672349` identical while syncing author metadata). Optionally tag `v0.1.1` on GitHub if you also want the co-authored TeX/metadata frozen inside a new tarball version.
+3. **Read [`manuscript.pdf`](manuscript.pdf) cover-to-cover:**
+   - Confirm both authors are comfortable defending every equation, table entry (Tables I–III), figure (Figs. 1–3), scope limitation (Section "Scope Limitations and Maintenance"), and citation if questioned by referees.
+
+### Phase B: Local Integrity & Reproducibility Check (Agent Commands)
+
+Run these commands from a fresh clone on Gurarpit's machine to confirm everything passes bit-identically before uploading anywhere:
+
+```bash
+git clone https://github.com/Mehardeep-Singh-GG/dgeneric.git
+cd dgeneric
+
+# 1. Install locked Python 3.11+ environment
+uv sync --dev
+
+# 2. Verify lint & strict typing (must exit 0)
+uv run ruff check src tests benchmarks examples
+uv run mypy --strict src
+
+# 3. Verify all 15 SHA-256 benchmark certificates & regenerate LaTeX tables + 3 PDF figures
+uv run python benchmarks/reproduce_paper.py --skip-run
+
+# (Optional full rerun from scratch — takes ~5–15 minutes depending on CPU)
+# uv run python benchmarks/reproduce_paper.py
+
+# 4. Run full verification suite (359 tests in strict float64)
+uv run pytest
+
+# 5. Recompile manuscript & cover letter (optional if tectonic is installed)
+cd paper
+tectonic manuscript.tex
+tectonic cover_letter.tex
+```
+
+Also open one Colab link in [`../notebooks/README.md`](../notebooks/README.md) (e.g., Notebook 01) and confirm clean outside installation/execution.
+
+### Phase C: Prepare & Post arXiv Preprint *(Recommended Before or Alongside JCP)*
+
+1. **Assemble a clean staging directory (`arxiv_bundle/`)** — do **NOT** include `cover_letter.*`, `.git`, or Python source code in the arXiv tarball:
+   ```bash
+   mkdir -p /tmp/dgeneric_arxiv
+   cp paper/manuscript.tex paper/references.bib paper/generated_tables.tex /tmp/dgeneric_arxiv/
+   cp benchmarks/figures/fig1_conservation_and_baselines.pdf \
+      benchmarks/figures/fig2_stochastic_fdt_and_fluctuations.pdf \
+      benchmarks/figures/fig3_mori_zwanzig_ood_and_fim.pdf /tmp/dgeneric_arxiv/
+   # Rewrite relative figure paths inside /tmp/dgeneric_arxiv/manuscript.tex
+   sed -i.bak 's|\.\./benchmarks/figures/||g' /tmp/dgeneric_arxiv/manuscript.tex && rm -f /tmp/dgeneric_arxiv/manuscript.tex.bak
+   # Compile once in /tmp/dgeneric_arxiv so references & bibliography resolve cleanly (and keep manuscript.bbl for arXiv if needed)
+   cd /tmp/dgeneric_arxiv && tectonic --keep-intermediates manuscript.tex
+   tar -czf /tmp/dgeneric_arxiv.tar.gz -C /tmp/dgeneric_arxiv manuscript.tex references.bib generated_tables.tex manuscript.bbl fig1_conservation_and_baselines.pdf fig2_stochastic_fdt_and_fluctuations.pdf fig3_mori_zwanzig_ood_and_fim.pdf
+   ```
+2. **arXiv Submission Fields:**
+   - **Primary category:** `physics.comp-ph` (Computational Physics)
+   - **Cross-list:** `physics.chem-ph` (Chemical Physics)
+   - **Comments:** `9 pages, 3 figures, 3 tables. Submitted to J. Chem. Phys. (Chemical Physics Software). MIT-licensed JAX library at https://github.com/Mehardeep-Singh-GG/dgeneric ; Zenodo archive (v0.1.0): https://doi.org/10.5281/zenodo.24672349`
+   - **Pause for human author approval** before pressing **Submit Article**.
+
+### Phase D: Submit to JCP via Peer X-Press (`https://jcp.peerx-press.org`)
+
+1. **Log in / Link ORCID:**
+   - Open `https://jcp.peerx-press.org`.
+   - Sign in as corresponding author (**Mehardeep Singh**, `mehardeep.sim@gmail.com`) and verify ORCID `0009-0002-0044-0236` is linked. (Or verify co-author ORCID link for Gurarpit Singh if he submits/links.)
+2. **Manuscript Type & Section:**
+   - Select **Submit Manuscript** → Article Type: **Article** and Manuscript Section / Special Track: **Chemical Physics Software** (Sherrill *et al.*, *J. Chem. Phys.* **155**, 010401, 2021).
+3. **Upload Files:**
+   - **Manuscript PDF:** Upload [`manuscript.pdf`](manuscript.pdf) for initial peer review. *(Keep `manuscript.tex`, `generated_tables.tex`, `references.bib`, and `benchmarks/figures/fig1..fig3.pdf` ready for revision/production when AIP requests native LaTeX files.)*
+   - **Cover Letter:** Upload [`cover_letter.pdf`](cover_letter.pdf) (or paste plain text from [`cover_letter.md`](cover_letter.md)).
+4. **Enter Portal Metadata & Declarations (Copy Exact Strings):**
+   - **Title:** `dGENERIC: Differentiable, Thermodynamically Certified Multiphysics and Fluctuating Hydrodynamics in JAX`
+   - **Abstract:** Copy the plain-text abstract from `manuscript.tex` lines 42 (replace `$O(1)$` with `O(1)`, `$10\times$` with `10x`, `$<10^{-13}$` with `< 10^-13`, `\texttt{...}` backticks removed if Peer X-Press rejects LaTeX commands).
+   - **Co-Authors (Order Matters):**
+     1. Mehardeep Singh — `mehardeep.sim@gmail.com` — Sri Chaitanya Educational Institutions, Chandigarh, India — ORCID `0009-0002-0044-0236` (Corresponding Author)
+     2. Gurarpit Singh — `gurarpit.sml@gmail.com` — Vivekananda Institute of Professional Studies (VIPS), GGSIPU, Delhi, India
+   - **Conflict of Interest:** Confirm **No conflicts of interest** (`The authors have no conflicts to disclose.`).
+   - **Data Availability Statement:** Paste verbatim:
+     > The complete source code, automated test suite, signed JSON benchmark certificates, pre-executed Jupyter tutorials, and the reproduction script (`benchmarks/reproduce_paper.py`) that programmatically regenerates all quantitative metrics, tables, and figures in this manuscript are openly available under the MIT license at https://github.com/Mehardeep-Singh-GG/dgeneric, and the exact v0.1.0 release evaluated in this article is permanently archived on Zenodo at https://doi.org/10.5281/zenodo.24672349.
+   - **Suggested Referees (optional — review before entering):** See [`cover_letter.md`](cover_letter.md) (H. C. Öttinger, A. Donev, A. Mielke, P. J. Morrison, S. S. Schoenholz) after confirming no recent co-authorship or COI.
+5. **Inspect Merged Proof PDF & Human Approval:**
+   - Peer X-Press builds a combined cover-sheet + manuscript PDF. Inspect every page (author block, equations, Tables I–III, Figs. 1–3, references).
+   - **Require human sign-off** before clicking **Approve Submission**, then record the assigned manuscript ID (e.g., `JCP26-AR-XXXXX`).
 
 ---
 
-## Step 4: Submit via JCP Peer X-Press (`https://jcp.peerx-press.org`)
+## What to Expect During JCP Review
 
-1. **Log in / Register & Link ORCID**
-   - Go to [https://jcp.peerx-press.org](https://jcp.peerx-press.org).
-   - Sign in (or register if new) and link your **ORCID** (`0009-0002-0044-0236`) inside your profile.
-2. **Start New Submission**
-   - Select **Submit Manuscript** → choose Article Type: **Article** (or **Chemical Physics Software** if listed separately as a subtype/special section; if JCP asks for Manuscript Category/Section during metadata entry, explicitly select **Chemical Physics Software**).
-3. **Upload Files**
-   - For initial peer review, upload your compiled **`manuscript.pdf`** (already includes figures, tables, and references cleanly in REVTeX 4.2 two-column format).
-   - *(Keep `manuscript.tex`, `generated_tables.tex`, `references.bib`, and the three `.pdf` figures ready for the revision/production stage, when AIP requests native LaTeX source files.)*
-   - For the **Cover Letter**, either upload `cover_letter.pdf` or paste the clean text from [`cover_letter.md`](cover_letter.md).
-4. **Enter Metadata & Declarations**
-   - **Title & Abstract:** copy verbatim from `manuscript.tex` (avoid raw TeX macros in plain-text boxes if the portal asks for ASCII/Unicode abstract text).
-   - **Funding / Acknowledgments & COI:** confirm **no conflicts of interest** (matching the `Author Declarations` section in the manuscript).
-   - **Data Availability Statement:** match the manuscript statement pointing to `https://github.com/Mehardeep-Singh-GG/dgeneric` and your Zenodo DOI.
-   - **Suggested Reviewers:** optionally enter 3–5 domain experts from [`cover_letter.md`](cover_letter.md) after confirming you have no recent co-authorship or personal conflict with them.
-5. **Approve the System-Merged Proof PDF**
-   - Peer X-Press will merge your cover page + manuscript PDF and ask you to review & approve it. Inspect every page (equations, Table I–III, Figs. 1–3, references) and click **Approve Submission**.
-   - Record your assigned manuscript ID (e.g., `JCP26-AR-XXXXX`).
-
----
-
-## Step 5: What to Expect During Review
-
-- **Technical check (2–5 days):** Editorial staff verify Data Availability, Conflict of Interest, Author Contributions, figure readability, and open-source code access.
-- **Editorial assignment & triage (~1–2 weeks):** An Associate Editor checks fit for *Chemical Physics Software* (novel capability + chemical physics relevance + open-source documentation/tests per Sherrill et al. 2021).
-- **Peer review (~4–8 weeks):** Referees commonly test installing your repo (`pip install "git+..."` or `uv sync --dev`), run an example/notebook, check limitations honestly stated, and inspect comparisons against standard baselines. Because `dGENERIC` already has 359 passing tests, 5 executed notebooks, `LIMITATIONS.md`, and `benchmarks/reproduce_paper.py`, you are in a strong position to handle referee verification requests cleanly.
+- **Technical check (2–5 days):** Editorial staff verify Data Availability, Conflict of Interest, Author Contributions, figure readability, and open-source repository access + permanent Zenodo DOI.
+- **Editorial assignment & triage (~1–2 weeks):** An Associate Editor evaluates fit for *Chemical Physics Software* (novel capability + chemical physics relevance + open-source documentation/tests per Sherrill *et al.* 2021).
+- **Peer review (~4–8 weeks):** Referees routinely test installing the repository (`uv sync --dev` or `pip install`), run a notebook/script, audit honest scope limitations, and check baseline comparisons. Having 359 passing tests, 14/14 green CI shards, 5 executed notebooks, `LIMITATIONS.md`, and `benchmarks/reproduce_paper.py` addresses these checks directly.

@@ -2,6 +2,7 @@
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
+\renewcommand{\sfdefault}{lmr}
 \usepackage{graphicx}
 \usepackage{dcolumn}
 \usepackage{bm}
@@ -33,8 +34,12 @@
 
 \author{Mehardeep Singh}
 \homepage{https://orcid.org/0009-0002-0044-0236}
-% \email{your-corresponding-email@domain.com} % Add corresponding email before Peer X-Press upload
+\email{mehardeep.sim@gmail.com}
 \affiliation{Sri Chaitanya Educational Institutions, Chandigarh, India}
+
+\author{Gurarpit Singh}
+\email{gurarpit.sml@gmail.com}
+\affiliation{Vivekananda Institute of Professional Studies (VIPS), GGSIPU, Delhi, India}
 
 \date{\today}
 
@@ -292,16 +297,17 @@ Documenting where structural guarantees do not apply is essential for reliable s
 The codebase is distributed under the MIT license with deterministic \texttt{uv} dependency locking, automated \texttt{ruff} and \texttt{mypy {-}{-}strict} checks, 359 verification tests covering analytical identities, adversarial failure modes, and baseline comparisons, six terminal scripts in \texttt{examples/}, and five pre-executed Jupyter tutorials in \texttt{notebooks/}. Planned future releases focus on sharded multi-device DEC ensembles and optional custom kernels for large 3D fluctuating hydrodynamics grids.
 
 \begin{acknowledgments}
-The author thanks Sri Chaitanya Educational Institutions, Chandigarh, for institutional support during the development of \texttt{dGENERIC}.
+The authors thank Sri Chaitanya Educational Institutions, Chandigarh, and Vivekananda Institute of Professional Studies (VIPS), GGSIPU, Delhi, for institutional support during the development of \texttt{dGENERIC}.
 \end{acknowledgments}
 
 \section*{Author Declarations}
 
 \subsection*{Conflict of Interest}
-The author has no conflicts to disclose.
+The authors have no conflicts to disclose.
 
 \subsection*{Author Contributions}
-\textbf{Mehardeep Singh:} Conceptualization (lead); Methodology (lead); Software (lead); Validation (lead); Formal analysis (lead); Visualization (lead); Writing -- original draft (lead); Writing -- review \& editing (lead).
+\textbf{Mehardeep Singh:} Conceptualization (lead); Methodology (lead); Software (lead); Validation (lead); Formal analysis (lead); Visualization (lead); Writing -- original draft (lead); Writing -- review \& editing (equal).
+\textbf{Gurarpit Singh:} Software (supporting); Validation (supporting); Formal analysis (supporting); Writing -- review \& editing (equal).
 
 \section*{Data Availability}
 The complete source code, automated test suite, signed JSON benchmark certificates, pre-executed Jupyter tutorials, and the reproduction script (\texttt{benchmarks/reproduce\_paper.py}) that programmatically regenerates all quantitative metrics, tables, and figures in this manuscript are openly available under the MIT license at \url{https://github.com/Mehardeep-Singh-GG/dgeneric}, and the exact \texttt{v0.1.0} release evaluated in this article is permanently archived on Zenodo at \url{https://doi.org/10.5281/zenodo.24672349}.

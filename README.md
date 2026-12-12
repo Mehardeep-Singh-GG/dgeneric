@@ -196,7 +196,7 @@ Machine-readable citation metadata is provided in [CITATION.cff](CITATION.cff). 
 ```bibtex
 @software{dgeneric2026,
   title   = {{dGENERIC}: Differentiable, Thermodynamically and Geometrically Certified Multiphysics and Fluctuating Hydrodynamics in JAX},
-  author  = {Singh, Mehardeep},
+  author  = {Singh, Mehardeep and Singh, Gurarpit},
   year    = {2026},
   version = {0.1.0},
   doi     = {10.5281/zenodo.24672349},
